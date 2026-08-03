@@ -1,0 +1,200 @@
+@import 'tailwindcss';
+
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+/*
+  Design read: premium-consumer product page for a flagship phone.
+  Dials — DESIGN_VARIANCE 7 / MOTION_INTENSITY 6 / VISUAL_DENSITY 3.
+
+  Palette family: "Cold Luxury" (silver-grey + smoke) with a single signal-orange
+  accent. Deliberately NOT the beige/brass/espresso premium-consumer default, and
+  deliberately not an AI blue-violet. The orange is the only hue on the page, so
+  every interactive affordance reads as the same object.
+
+  Contrast, measured against the canvas #08080A (WCAG relative luminance):
+    ink        #F2F2F4 -> 17.9:1  AAA
+    ink-soft   #9A9AA4 ->  7.2:1  AAA
+    ink-muted  #7C7C86 ->  4.9:1  AA   (floor for small text)
+    accent     #E85D2F ->  5.8:1  AA
+    accent-ink #0A0705 on accent -> 6.0:1  AA  (never white-on-orange: 3.5:1 fails)
+*/
+
+@theme {
+  --color-canvas: #08080a;
+  --color-surface: #101013;
+  --color-surface-2: #17171b;
+  --color-ink: #f2f2f4;
+  --color-ink-soft: #9a9aa4;
+  --color-ink-muted: #7c7c86;
+  --color-accent: #e85d2f;
+  --color-accent-ink: #0a0705;
+  --color-hairline: rgb(255 255 255 / 0.08);
+  --color-hairline-strong: rgb(255 255 255 / 0.16);
+
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+
+  /*
+    Shape lock — one documented rule, applied everywhere:
+    nested shells 24px / their inner core 18px (24 minus the 6px p-1.5 inset,
+    so the curves stay concentric), standalone controls 10px, buttons full pill.
+  */
+  --radius-shell: 1.5rem;
+  --radius-core: 1.125rem;
+  --radius-control: 0.625rem;
+
+  /* Stronger curves than the CSS built-ins, which are too weak to read as intentional. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/*
+  Brand marquee. Half the track, because the list is rendered twice: the loop is
+  seamless only if the travel is exactly one copy wide. Translating a single
+  flex row is far cheaper than animating scroll position — it stays on the
+  compositor and never touches layout.
+*/
+@keyframes marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Focus is never removed, only restyled — keyboard users get the accent ring. */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+/*
+  Tracking is size-specific, never one value for everything: large display type
+  reads too loose as it grows, small caps type reads too tight.
+*/
+@utility display-xl {
+  font-size: clamp(2.75rem, 7vw, 5.25rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  font-weight: 500;
+}
+
+@utility display-lg {
+  font-size: clamp(2.25rem, 4.6vw, 3.75rem);
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  font-weight: 500;
+}
+
+@utility display-md {
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+  font-weight: 500;
+}
+
+@utility body-lg {
+  font-size: clamp(1rem, 1.15vw, 1.125rem);
+  line-height: 1.6;
+  letter-spacing: 0;
+  max-width: 60ch;
+}
+
+/* Digits must not reflow while a price or a spec counter changes. */
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+/*
+  Veil between the fixed 3D stage and a section's own text.
+
+  The phone is a live, moving, sometimes very bright object behind the entire
+  document. At desktop widths the hero keeps its copy in five columns and the
+  phone in the other seven, so there is nothing to protect. In portrait there is
+  no beside: the copy goes full-bleed and lands straight on the chassis, and a
+  pose that reads fine against a black back fails against a silver one.
+
+  Every other section of the store is opaque instead (`page-surface` below).
+  A shop grid is not the place to be looking through the page at a rotating
+  phone: forty-eight product cards floating over a live 3D object is noise, not
+  depth.
+
+  The gradient is anchored to the top and gone by the middle, rather than the
+  flat 86% band it used to be. The band protected the copy by writing off the
+  phone with it: on a 390px screen it painted the whole viewport near-black and
+  what was left of the model was a silhouette. Anchored, the copy sits on solid
+  canvas and the phone comes out clean underneath it, which is the only reason
+  the stage is there at all. It follows from the layout: in portrait every
+  section that uses this puts its copy at one end and the phone at the other.
+
+  `z-index: -1` keeps it under the section's own content. It only works because
+  the canvas sits at a *more* negative index; see the note in `GlobalStage`.
+*/
+@utility stage-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgb(8 8 10 / 0.94) 0%,
+    rgb(8 8 10 / 0.88) 26%,
+    rgb(8 8 10 / 0) 54%
+  );
+}
+
+/*
+  The default for every shop section: fully opaque, so the fixed canvas behind
+  the document is hidden. Named rather than written as `bg-canvas` at each call
+  site so the rule above has something to point at, and so switching the whole
+  store back to a translucent treatment is one declaration.
+*/
+@utility page-surface {
+  background-color: var(--color-canvas);
+}
+
+/*
+  Grain sits on one fixed, pointer-events-none layer. Never on a scrolling
+  container — that repaints the filter every frame and destroys mobile FPS.
+*/
+@utility grain-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.028;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
