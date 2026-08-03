@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { SiteHeader } from './SiteHeader'
 import { SiteFooter } from './SiteFooter'
 import { CartDrawer } from '@/components/CartDrawer'
+import { useLenis } from '@/lib/scroll'
 
 /**
  * El armazón compartido: cabecera, contenido, pie y el cajón del carrito.
@@ -14,6 +15,7 @@ import { CartDrawer } from '@/components/CartDrawer'
  */
 export function RootLayout() {
   const { pathname } = useLocation()
+  const lenis = useLenis()
 
   /*
     El navegador conserva la posición de scroll entre rutas en una aplicación de
@@ -21,13 +23,33 @@ export function RootLayout() {
     media ficha. La búsqueda es la excepción: el catálogo reescribe su propia
     query string al filtrar y saltar arriba en cada clic haría el panel
     inservible, por eso esto sólo escucha `pathname`.
+
+    Con scroll suavizado el salto tiene que pasar por Lenis, que lleva su propia
+    contabilidad de dónde está la página. Un `window.scrollTo` a secas mueve el
+    documento por debajo de él y le deja creyendo que sigue a media página: la
+    primera muesca de rueda en la ruta nueva devolvía el scroll de golpe a donde
+    estaba en la anterior.
+
+    Instantáneo en los dos caminos. Un desplazamiento suave de dos mil píxeles
+    hasta arriba mientras llega la ruta nueva no es una transición, es la página
+    vieja pasando a toda velocidad.
   */
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [pathname])
+    if (lenis) lenis.scrollTo(0, { immediate: true })
+    else window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [pathname, lenis])
 
   return (
     <>
+      {/*
+        El fondo de puntos; ver `dot-field`. Va fuera de `main` y sin z propio
+        para que quede por debajo de él —y por tanto por debajo del lienzo 3D,
+        que se monta dentro— y aflore sólo donde la página no es opaca: la
+        portada, la gama y los huecos entre secciones. Las secciones opacas
+        llevan el mismo patrón por su cuenta desde `page-surface`.
+      */}
+      <div className="dot-field" aria-hidden />
+
       <SiteHeader />
 
       <main id="contenido" className="relative z-10 w-full max-w-full overflow-x-clip">

@@ -44,6 +44,25 @@ export type Model3dAsset = {
    */
   mapAlbedo?: number
   /**
+   * Cómo responde a la luz cada pieza, cuando no todas responden igual.
+   *
+   * El acabado —`Finish`— trae un único par de metalicidad y rugosidad para
+   * todo el teléfono, y eso alcanza mientras el dorso sea una sola cosa. Deja
+   * de alcanzar en cuanto un modelo mezcla materiales de verdad distintos: el
+   * aluminio anodizado y el cristal de la carga inalámbrica no son el mismo
+   * color más brillante o menos, son metal y no-metal, y aplanarlos al mismo
+   * par convierte la espalda entera en una plancha de metal pulido.
+   *
+   * Lo que va aquí es la física de la superficie, que es propia del teléfono, y
+   * por eso pisa al acabado en vez de derivarse de él: el anodizado de un
+   * chasis se comporta igual en naranja que en plata —el color es el tinte, la
+   * rugosidad es el granallado— y hacerlo depender del color sería decir lo
+   * contrario.
+   *
+   * Sólo se declaran las piezas que se salen; el resto sigue al acabado.
+   */
+  surface?: Record<string, { metalness?: number; roughness?: number; clearcoat?: number }>
+  /**
    * El GLB trae varios teléfonos en la misma escena (una lámina de producto con
    * el frente y el dorso). Sólo se conserva este nodo raíz.
    */
@@ -101,12 +120,29 @@ export const MODELS_3D: Record<Model3dId, Model3dAsset> = {
     `color*` son las piezas pintables y el resto es cristal, lentes y logo.
 
     El reparto no es el mismo que en el 17 Pro porque el teléfono tampoco lo es.
-    Aquí el chasis es unibody: `17ProMax_color` es a la vez la trasera y los
-    cantos —el 47% de su superficie mira al dorso y el 45% de lado—, y
-    `17ProMax_color2` es la ventana inferior de la espalda. Los dos van al color
-    del cuerpo, que es lo que hace que la pieza se lea como una sola. El marco
-    se queda con `17ProMax_color3`, que es el filete lateral: un 83% de su
-    superficie mira de canto, y es justo la banda que el acabado aclara un punto.
+    Aquí el chasis es unibody, y las dos piezas grandes del dorso no son la
+    misma cosa aunque compartan color. Medido sobre el GLB:
+
+      `17ProMax_color`   23% del área, repartida entre el dorso (47% de ella)
+                         y los cantos (45%), y a lo largo del teléfono entero.
+      `17ProMax_color2`  17% del área, mirando al dorso en un 97%, y acabada
+                         al 70% del largo.
+
+    O sea el unibody de aluminio por un lado y, por el otro, la ventana plana
+    que hay por debajo de la meseta de cámara: en el teléfono real, el cristal
+    por el que entra la carga inalámbrica. El color sí es el mismo en las dos
+    —el tinte del anodizado y el de la capa que hay bajo el cristal— y por eso
+    las dos van a `body`; lo que no puede ser el mismo es cómo responden a la
+    luz, y eso es lo que declara `surface`.
+
+    Aplanadas al mismo par de metalicidad y rugosidad, que es lo que hacía el
+    acabado antes de esto, la espalda salía como una plancha de metal pulido.
+    Son justo las dos cosas que no es: ni una sola pieza, ni pulida.
+
+    El marco se queda con `17ProMax_color3`, que es el filete lateral: un 83%
+    de su superficie mira de canto, y es la banda que el acabado aclara un
+    punto. Sigue al acabado sin más, porque a ese 1% de área la diferencia
+    entre anodizado y pulido no le da para verse.
 
     `17ProMax_Screen` sí lleva mapa —el fondo de pantalla—, así que el tinte lo
     multiplica en vez de sustituirlo, igual que en el 13 Pro Max.
@@ -116,6 +152,34 @@ export const MODELS_3D: Record<Model3dId, Model3dAsset> = {
     body: ['17ProMax_color', '17ProMax_color2'],
     rail: ['17ProMax_color3'],
     screen: ['17ProMax_Screen'],
+    surface: {
+      /*
+        Aluminio anodizado, granallado y sin laca: la capa de anodizado es
+        óxido poroso, y es exactamente lo que hace que el chasis se vea mate y
+        no espejado. De ahí la rugosidad alta y el barniz a cero —el
+        `clearcoat` que `PhoneModel` pone por defecto es el cristal de encima
+        de la pantalla, y sobre el anodizado es una capa que el teléfono no
+        tiene—.
+
+        Y de ahí también que la metalicidad no llegue a 1 aunque debajo haya
+        aluminio: ese óxido es dieléctrico, así que la superficie no se
+        comporta como un conductor desnudo. A 1 lo demostraba de la peor
+        manera: un metal puro no tiene color propio, toma el del entorno, y
+        como el escenario está iluminado con lightformers cálidos el acabado
+        "Plata" salía champán. El resto de difuso es lo que sostiene el gris
+        del acabado contra la luz que le toque.
+      */
+      '17ProMax_color': { metalness: 0.82, roughness: 0.52, clearcoat: 0 },
+      /*
+        La ventana de la carga inalámbrica. Cristal sobre el color del chasis,
+        así que metalicidad cero —no es metal, por muy plateado que se vea— y
+        rugosidad baja: es la única pieza del dorso que sí refleja como un
+        espejo, y contra el aluminio de al lado es lo que hace leer las dos
+        como dos materiales en vez de como una plancha. El barniz se queda
+        puesto, que aquí es lo que hay de verdad.
+      */
+      '17ProMax_color2': { metalness: 0, roughness: 0.12 },
+    },
     /*
       Se exportó mirando a cámara: su pantalla cae en −Z y la del 17 Pro está en
       +Z. Media vuelta lo pone de espaldas como el resto, y la prueba de que la
@@ -200,6 +264,22 @@ export const MODELS_3D: Record<Model3dId, Model3dAsset> = {
     rail: ['eShKpuMNVJTRrgg', 'bCgzXjHOanGdTFV'],
     screen: [],
     mapAlbedo: 0.25,
+    /*
+      Titanio cepillado contra cristal esmerilado, que en este teléfono son dos
+      superficies distintas y no dos tonos del mismo gris. `oZRkkORNzkufnGD` es
+      la tapa —renderizada sola, es la cara que sale entera por el dorso— y
+      `eShKpuMNVJTRrgg` el marco, el 86% de cuya área mira de canto.
+
+      El marco no llega al espejo del acero del 13 Pro Max ni se queda en el
+      mate del aluminio del 17: el cepillado del titanio es satinado, y 0,35 es
+      justo esa media. La tapa es cristal tratado al ácido, así que metal cero y
+      una rugosidad alta —lo que le da el tacto de tiza que tiene el original y
+      lo que impide que devuelva el lightformer como un espejo—.
+    */
+    surface: {
+      oZRkkORNzkufnGD: { metalness: 0, roughness: 0.5 },
+      eShKpuMNVJTRrgg: { metalness: 0.9, roughness: 0.35, clearcoat: 0 },
+    },
     yawOffset: Math.PI,
   },
 
@@ -213,6 +293,29 @@ export const MODELS_3D: Record<Model3dId, Model3dAsset> = {
     body: ['Body'],
     rail: ['Frame', 'Frame2', 'Camera_Frame', 'Camera_Frame.001', 'Logo'],
     screen: ['Wallpaper'],
+    /*
+      El contraste más grande de la gama, y el que peor llevaba el par único del
+      acabado: este es el último iPhone con marco de acero inoxidable pulido
+      —un espejo— sobre una tapa de cristal esmerilado —lo contrario de un
+      espejo—. Aplanados a la misma rugosidad, el acero perdía el reflejo duro
+      que es justamente lo que distingue a un Pro de aquellos años de los
+      modelos de aluminio.
+
+      No hay que deducirlo: el GLB ya lo trae escrito y era el código el que lo
+      tiraba. `Frame` viene autorado con metal 1,00 y rugosidad 0,09, y `Body`
+      con 0,32 y 0,65. Lo de aquí no inventa valores nuevos, respeta esa
+      intención y la reexpresa contra el escenario de la tienda.
+
+      El acero se queda a 0,95 y no a 1 por lo mismo que el aluminio del 17 Pro
+      Max: a metal pleno el marco toma el color de los lightformers cálidos. Un
+      punto de difuso basta para que "Plata" siga siendo plata sin que el
+      reflejo deje de leerse como acero.
+    */
+    surface: {
+      Body: { metalness: 0, roughness: 0.55 },
+      Frame: { metalness: 0.95, roughness: 0.08 },
+      Frame2: { metalness: 0.95, roughness: 0.08 },
+    },
     yawOffset: Math.PI,
   },
 }

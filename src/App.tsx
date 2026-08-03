@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router-dom'
 import { RootLayout } from './components/layout/RootLayout'
 import { CartProvider } from './lib/cart'
 import { WishlistProvider } from './lib/wishlist'
+import { SmoothScrollProvider } from './lib/scroll'
 import { StageProvider } from './three/stage'
 import HomePage from './pages/HomePage'
 
@@ -33,113 +34,120 @@ const PageFallback = () => <div className="min-h-[70vh]" aria-hidden />
 
 export default function App() {
   return (
-    <CartProvider>
-      <WishlistProvider>
-        <StageProvider>
-          <Routes>
-            <Route element={<RootLayout />}>
-              <Route index element={<HomePage />} />
-              <Route
-                path="catalogo"
-                element={
-                  <Suspense fallback={<PageFallback />}>
-                    <CatalogPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="telefono/:slug"
-                element={
-                  <Suspense fallback={<PageFallback />}>
-                    <ProductPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="marcas"
-                element={
-                  <Suspense fallback={<PageFallback />}>
-                    <BrandsPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="carrito"
-                element={
-                  <Suspense fallback={<PageFallback />}>
-                    <CartPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="checkout"
-                element={
-                  <Suspense fallback={<PageFallback />}>
-                    <CheckoutPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="pedido/:code"
-                element={
-                  <Suspense fallback={<PageFallback />}>
-                    <OrderPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="favoritos"
-                element={
-                  <Suspense fallback={<PageFallback />}>
-                    <WishlistPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="cuenta"
-                element={
-                  <Suspense fallback={<PageFallback />}>
-                    <AccountPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="seguimiento"
-                element={
-                  <Suspense fallback={<PageFallback />}>
-                    <TrackOrderPage />
-                  </Suspense>
-                }
-              />
-              {/*
-                Las páginas de contenido comparten plantilla y se distinguen por
-                el slug. Se enumeran una a una en lugar de usar un `:topic` en
-                la raíz: un comodín ahí se tragaría cualquier URL desconocida y
-                la ruta 404 no llegaría a evaluarse nunca.
-              */}
-              {['ayuda/:topic', 'nosotros', 'guia', 'contacto'].map((path) => (
+    /*
+      El scroll suavizado va por fuera de todo: lo consumen el armazón —que
+      reposiciona en cada navegación—, los paneles modales que tienen que
+      congelarlo y la gama, que le cede el gobierno del scroll a GSAP.
+    */
+    <SmoothScrollProvider>
+      <CartProvider>
+        <WishlistProvider>
+          <StageProvider>
+            <Routes>
+              <Route element={<RootLayout />}>
+                <Route index element={<HomePage />} />
                 <Route
-                  key={path}
-                  path={path}
+                  path="catalogo"
                   element={
                     <Suspense fallback={<PageFallback />}>
-                      <InfoPage />
+                      <CatalogPage />
                     </Suspense>
                   }
                 />
-              ))}
-              <Route
-                path="*"
-                element={
-                  <Suspense fallback={<PageFallback />}>
-                    <NotFoundPage />
-                  </Suspense>
-                }
-              />
-            </Route>
-          </Routes>
-        </StageProvider>
-      </WishlistProvider>
-    </CartProvider>
+                <Route
+                  path="telefono/:slug"
+                  element={
+                    <Suspense fallback={<PageFallback />}>
+                      <ProductPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="marcas"
+                  element={
+                    <Suspense fallback={<PageFallback />}>
+                      <BrandsPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="carrito"
+                  element={
+                    <Suspense fallback={<PageFallback />}>
+                      <CartPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="checkout"
+                  element={
+                    <Suspense fallback={<PageFallback />}>
+                      <CheckoutPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="pedido/:code"
+                  element={
+                    <Suspense fallback={<PageFallback />}>
+                      <OrderPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="favoritos"
+                  element={
+                    <Suspense fallback={<PageFallback />}>
+                      <WishlistPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="cuenta"
+                  element={
+                    <Suspense fallback={<PageFallback />}>
+                      <AccountPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="seguimiento"
+                  element={
+                    <Suspense fallback={<PageFallback />}>
+                      <TrackOrderPage />
+                    </Suspense>
+                  }
+                />
+                {/*
+                  Las páginas de contenido comparten plantilla y se distinguen por
+                  el slug. Se enumeran una a una en lugar de usar un `:topic` en
+                  la raíz: un comodín ahí se tragaría cualquier URL desconocida y
+                  la ruta 404 no llegaría a evaluarse nunca.
+                */}
+                {['ayuda/:topic', 'nosotros', 'guia', 'contacto'].map((path) => (
+                  <Route
+                    key={path}
+                    path={path}
+                    element={
+                      <Suspense fallback={<PageFallback />}>
+                        <InfoPage />
+                      </Suspense>
+                    }
+                  />
+                ))}
+                <Route
+                  path="*"
+                  element={
+                    <Suspense fallback={<PageFallback />}>
+                      <NotFoundPage />
+                    </Suspense>
+                  }
+                />
+              </Route>
+            </Routes>
+          </StageProvider>
+        </WishlistProvider>
+      </CartProvider>
+    </SmoothScrollProvider>
   )
 }

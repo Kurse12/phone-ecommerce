@@ -4,10 +4,11 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { Button } from '@/components/ui/Button'
-import { LINEUP_POSE, useStage, useStageScene } from '@/three/stage'
+import { LINEUP_FINISH, LINEUP_POSE, useStage, useStageScene } from '@/three/stage'
 import { PHONES, STAGE_MODELS } from '@/lib/shop'
 import { pesos } from '@/lib/catalog'
 import { easeOut } from '@/lib/motion'
+import { useLenis } from '@/lib/scroll'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -54,6 +55,7 @@ const APPLE_EN_CATALOGO = PHONES.filter((phone) => phone.brand === 'apple').leng
 export function AppleLineup() {
   const reduceMotion = useReducedMotion()
   const { setModel, setSelection } = useStage()
+  const lenis = useLenis()
   const wrapper = useRef<HTMLDivElement>(null)
   const trigger = useRef<ScrollTrigger | null>(null)
   const rail = useRef<HTMLOListElement>(null)
@@ -70,6 +72,44 @@ export function AppleLineup() {
     en ella; ver `LINEUP_POSE`.
   */
   const { ref, isActive } = useStageScene<HTMLElement>(LINEUP_POSE)
+
+  /*
+    El puente entre el scroll suavizado y el anclado.
+
+    Los dos gobiernan lo mismo desde sitios distintos: Lenis escribe la posición
+    del documento en su propio fotograma, y ScrollTrigger decide dónde va el
+    panel fijado leyéndola. Por defecto ScrollTrigger se entera por el evento
+    `scroll` del navegador, que llega *después* del fotograma en el que Lenis ya
+    movió la página: el fondo se desplaza y el panel anclado le persigue una
+    imagen más tarde, que a esta escala se ve como un temblor del bloque entero
+    cada vez que se rueda.
+
+    Colgado del evento de Lenis, la lectura ocurre dentro del mismo fotograma en
+    el que se escribió la posición, y las dos cosas van juntas otra vez.
+
+    `ScrollTrigger.update` no se pasa por referencia a propósito: Lenis llama a
+    sus oyentes con la instancia como argumento, y el primer parámetro de
+    `update` es el `reset` que le hace recalcular todos los disparadores. Sería
+    una invalidación completa por fotograma de scroll.
+
+    `lagSmoothing(0)` apaga la corrección de GSAP para fotogramas largos. Existe
+    para que una animación por tiempo no se coma medio recorrido tras un tirón,
+    pero aquí no hay nada animándose por tiempo: la posición viene del scroll, y
+    dejar que GSAP la reinterprete es meterle un salto a la única cosa que el
+    usuario está moviendo con la mano.
+  */
+  useEffect(() => {
+    if (!lenis) return
+
+    const update = () => ScrollTrigger.update()
+    lenis.on('scroll', update)
+    gsap.ticker.lagSmoothing(0)
+
+    return () => {
+      lenis.off('scroll', update)
+      gsap.ticker.lagSmoothing(500, 33)
+    }
+  }, [lenis])
 
   useEffect(() => {
     // Con movimiento reducido no se ancla nada, así que no hay disparador que
@@ -110,7 +150,9 @@ export function AppleLineup() {
     quedaría con el último de la secuencia.
   */
   useEffect(() => {
-    if (isActive) setModel(STAGE_MODELS[index])
+    if (!isActive) return
+    const entry = STAGE_MODELS[index]
+    setModel(entry, LINEUP_FINISH.get(entry.id))
   }, [index, isActive, setModel])
 
   /*
@@ -143,7 +185,27 @@ export function AppleLineup() {
     // Aterriza en mitad del tramo, no en su frontera, o el redondeo del scrub
     // te deja en el modelo vecino.
     const span = instance.end - instance.start
-    window.scrollTo({ top: instance.start + (span * (target + 0.5)) / STAGE_MODELS.length })
+    const top = instance.start + (span * (target + 0.5)) / STAGE_MODELS.length
+
+    /*
+      Por Lenis, no por `window.scrollTo`. Dos razones, y las dos importan.
+
+      El desplazamiento suave: antes lo daba `scroll-behavior: smooth` en la
+      hoja de estilos, y Lenis lo apaga. Sin duración explícita aquí, pulsar un
+      nombre del carril teletransportaba a mitad de la gama sin enseñar el
+      camino, y el recorrido *es* la sección.
+
+      Y la contabilidad: mover el documento por debajo de Lenis le deja creyendo
+      que la página sigue donde estaba, así que la siguiente muesca de rueda
+      devolvía el scroll al modelo del que se acababa de salir.
+
+      Ocho décimas es un poco más que el suavizado de la rueda, que es lo que
+      hace leer el salto como un recorrido y no como un corte: da tiempo a ver
+      pasar los modelos intermedios y el teléfono llega girando a la pose, que es
+      exactamente lo que hace cuando se llega rodando.
+    */
+    if (lenis) lenis.scrollTo(top, { duration: 0.8 })
+    else window.scrollTo({ top })
   }
 
   const active = STAGE_MODELS[index]

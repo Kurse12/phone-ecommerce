@@ -180,9 +180,6 @@ export function Hero() {
       */}
       <div className="hero-scrim lg:hidden" aria-hidden />
 
-      {/* La atmósfera de la portada; ver `hero-bloom`. */}
-      <div className="hero-bloom" aria-hidden />
-
       {/*
         La superficie de agarre del teléfono del fondo. Cubre el hero entero en
         lugar de calcar su silueta, para que el gesto esté disponible donde ya

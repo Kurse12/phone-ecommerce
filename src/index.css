@@ -67,17 +67,39 @@
 
 :root {
   color-scheme: dark;
+
+  /*
+    El ancho al que se repite la nube de puntos; ver `dot-field`. La lámina mide
+    510 unidades de ancho, así que a 760px los puntos salen a unos 2px y la
+    estructura de la nube todavía se lee como nube. Más pequeño y el dibujo se
+    convierte en una trama regular; más grande y en una pantalla de portátil sólo
+    entra un trozo, que es cuando se empieza a notar que hay una baldosa.
+  */
+  --dot-tile: 760px;
 }
 
-html {
-  scroll-behavior: smooth;
-  -webkit-text-size-adjust: 100%;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
+/* En móvil la baldosa se encoge con la pantalla: a 760px en 390px de ancho sólo
+   entraría medio dibujo y el fondo se volvería una mancha, densa arriba y vacía
+   abajo, en lugar de una textura. */
+@media (max-width: 640px) {
+  :root {
+    --dot-tile: 420px;
   }
+}
+
+/*
+  Sin `scroll-behavior: smooth`. El suavizado lo pone Lenis ahora —ver
+  `lib/scroll.tsx`— y los dos no pueden convivir: la propiedad nativa anima la
+  posición del documento por su cuenta mientras Lenis la está escribiendo
+  fotograma a fotograma, y el resultado son dos animaciones peleándose por el
+  mismo número. La hoja de estilos de Lenis la apaga con `!important` en cuanto
+  monta; declararla aquí sólo dejaba una ventana para que ganase antes.
+
+  Y bajo movimiento reducido no hay nada que apagar: ahí no se monta Lenis y el
+  scroll es el del navegador, que es exactamente lo que se quiere.
+*/
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -222,27 +244,28 @@ body {
 }
 
 /*
-  La atmósfera de la portada: tres manchas muy abiertas que separan el teléfono
-  del fondo plano sin dibujar ningún borde.
+  El fondo de la tienda: una nube de puntos de densidad variable, en lugar de
+  las tres manchas radiales que hacían de atmósfera antes.
 
-  Va *encima* del lienzo y no detrás, a propósito. Detrás, el chasis —que es
-  casi todo reflejo— la tapa entera y no queda nada del halo; delante y a estas
-  opacidades funciona como el velo de una lente, que es exactamente donde el ojo
-  espera encontrarlo en una foto de producto.
+  Sale de `assets/Random Dot Patterns by Bethany Boss.ai`, primera lámina. Los
+  puntos son círculos vectoriales de radio constante —lo único que varía es
+  dónde caen— así que el archivo se reconstruyó como SVG recortado a la caja de
+  la propia nube: la lámina original es un folio con el dibujo flotando dentro y
+  repetir ese folio habría repetido también sus márgenes en blanco.
 
-  Dos naranjas y un frío, en ese orden de importancia. El frío existe sólo para
-  que el naranja tenga contra qué leerse: sin él las tres manchas son la misma y
-  el resultado es una viñeta, no una iluminación.
+  Un solo color y una sola opacidad, cocidos en el SVG. Es un fondo, y un fondo
+  que se usa en dos sitios distintos —la capa fija de aquí abajo y la superficie
+  de cada sección— tiene que ser literalmente el mismo dibujo en los dos o el
+  empalme se ve.
 */
-@utility hero-bloom {
-  position: absolute;
+@utility dot-field {
+  position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background:
-    radial-gradient(48% 44% at 64% 48%, rgb(232 93 47 / 0.17), transparent 70%),
-    radial-gradient(42% 40% at 94% 2%, rgb(150 168 204 / 0.13), transparent 72%),
-    radial-gradient(48% 28% at 10% 102%, rgb(232 93 47 / 0.09), transparent 74%);
+  background-image: url('./assets/dot-field.svg');
+  background-size: var(--dot-tile) auto;
+  background-repeat: repeat;
 }
 
 /*
@@ -250,9 +273,24 @@ body {
   the document is hidden. Named rather than written as `bg-canvas` at each call
   site so the rule above has something to point at, and so switching the whole
   store back to a translucent treatment is one declaration.
+
+  Lleva los puntos encima del canvas opaco, y no los hereda de la capa fija,
+  porque es opaca por definición: cualquier cosa que esté detrás del documento
+  —el lienzo 3D y la capa de puntos incluidos— queda tapada aquí. Es la única
+  forma de que el patrón llegue al catálogo y a las fichas y no sólo a la
+  portada.
+
+  Sin `background-attachment: fixed`, que sería lo que alinearía el patrón de
+  cada sección con el de la capa fija: son diez secciones y repintar diez
+  fondos anclados al viewport en cada fotograma de scroll es exactamente el
+  coste que evita la nota del grano. El desfase que queda al empezar cada
+  sección no se lee, porque la nube no tiene rejilla contra la que medirlo.
 */
 @utility page-surface {
   background-color: var(--color-canvas);
+  background-image: url('./assets/dot-field.svg');
+  background-size: var(--dot-tile) auto;
+  background-repeat: repeat;
 }
 
 /*

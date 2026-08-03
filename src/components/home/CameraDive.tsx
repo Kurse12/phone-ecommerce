@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { motion, useMotionValue, useMotionValueEvent, useReducedMotion, useScroll } from 'motion/react'
 import {
+  LINEUP_FINISH,
   LINEUP_POSE,
   PORTRAIT_SHRINK,
   PRESENT_YAW,
@@ -8,6 +9,7 @@ import {
   useStageScene,
   type StagePose,
 } from '@/three/stage'
+import type { Finish } from '@/lib/catalog'
 import { INITIAL_MODEL_3D, MODELS_3D } from '@/lib/models3d'
 import { STAGE_MODELS } from '@/lib/shop'
 
@@ -49,6 +51,36 @@ const CENTRE: [number, number, number] = [0, 0, 0]
  * de amortiguado para posarse en la pose de la gama.
  */
 const LIFT = 0.5
+
+/**
+ * Dónde el telón negro llega a opaco del todo.
+ *
+ * Estaba escrito a mano dentro de `paint`, y ahora no es sólo suyo: el relevo de
+ * acabado se mide contra él, así que en cuanto los dos números dejaran de ser el
+ * mismo, el cambio de color se saldría del negro por un lado o por el otro.
+ */
+const BLACKOUT_FULL = 0.82
+
+/**
+ * Dónde el teléfono cambia de color.
+ *
+ * El Pro Max abre la página en plata y abre la gama en azul —ver `LINEUP_FINISH`
+ * en `stage.tsx`—, así que en algún punto tiene que cambiar de color. Antes lo
+ * hacía la propia gama al tomar el escenario, o sea con el telón ya subiendo: el
+ * teléfono cambiaba de color a la vista, en un fotograma, y eso no se lee como
+ * una puesta en escena sino como una textura que llega tarde.
+ *
+ * Aquí es el único punto del recorrido donde el cambio no se puede ver. Entre
+ * `BLACKOUT_FULL` y el final de la sección la pantalla es negro plano, sin
+ * gradiente ni canto, y lo que hay detrás da igual: es la misma ventana en la
+ * que ya ocurre el deshacer del aumento, de diecisiete a uno.
+ *
+ * No va pegado a `BLACKOUT_FULL` sino un poco dentro. Los eventos de scroll son
+ * discretos y en el borde exacto el telón todavía puede estar en 0,99; unas
+ * centésimas más adentro, cualquier evento que cruce el umbral encuentra el
+ * negro ya cerrado. Sobra sitio: el tramo opaco llega hasta el final.
+ */
+const HANDOVER = 0.88
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 const span = (value: number, from: number, to: number) => clamp01((value - from) / (to - from))
@@ -161,7 +193,7 @@ function poseAt(progress: number, focus: [number, number, number]): StagePose {
  */
 export function CameraDive() {
   const reduceMotion = useReducedMotion()
-  const { model, setModel } = useStage()
+  const { model, setModel, finish, setFinish } = useStage()
 
   /* El punto exacto al que se bucea, medido sobre el GLB que esté en escena. */
   const focus = MODELS_3D[model.model3d ?? INITIAL_MODEL_3D].cameraFocus ?? CENTRE
@@ -238,13 +270,73 @@ export function CameraDive() {
       aumento —de diecisiete a uno— tiene que ocurrir entero detrás de negro
       opaco, y con el telón todavía a medias se veía al teléfono salir volando.
     */
-    blackout.set(smooth(span(value, 0.66, 0.82)) * open)
+    blackout.set(smooth(span(value, 0.66, BLACKOUT_FULL)) * open)
+  }
+
+  /*
+    El relevo del acabado, en los dos sentidos.
+
+    `dark` no es un evento sino un estado leído del scroll, igual que la pose: a
+    un lado del umbral manda el color del hero y al otro el de la gama, y da lo
+    mismo cómo se haya llegado hasta ahí. Detectar cruces en vez de leer el
+    estado obliga a saber en qué dirección se venía, y hay más de dos formas de
+    entrar aquí —bajando, subiendo desde cualquier tramo de la gama, o de un
+    salto con el botón del hero, que se salta la sección entera—.
+
+    El acabado que se devuelve al subir es el que había puesto, no la plata por
+    defecto: si el cliente eligió naranja en el selector del hero, es a naranja a
+    donde tiene que volver.
+  */
+  const handedOver = useRef(false)
+
+  /*
+    El color al que se vuelve, anotado cuando cambia y no cuando se scrollea.
+
+    Atado al scroll se perdía en un caso que la portada tiene a mano: el botón
+    "La gama Apple" del hero baja de un salto, así que entre el clic en el
+    selector y la llegada abajo no ocurre ni un evento de scroll y la elección
+    nunca llegaba a anotarse. Se volvía con la plata por defecto y el color
+    elegido desaparecía sin que nadie lo hubiera tocado.
+
+    Las dos condiciones descartan las escrituras que no son del hero. `handedOver`
+    descarta las de la gama recorriendo sus tramos —cada modelo trae el suyo— y
+    la comparación con `lineup` descarta el azul que ponemos nosotros al cruzar,
+    que si no se anotaría como color al que volver y dejaría el teléfono azul
+    para siempre: exactamente el fallo que esto viene a arreglar.
+
+    Queda un caso fuera, y es inocuo: elegir a mano en el hero el mismo azul de
+    la gama no se anota, así que al subir vuelve a plata. Quien elige ese azul
+    está pidiendo justo la repetición que toda esta maquinaria existe para
+    quitar, y el resultado —hero en plata, gama en azul— es el que habría de
+    todos modos.
+  */
+  const heroFinish = useRef<Finish>(finish)
+  useEffect(() => {
+    if (handedOver.current) return
+    if (finish === LINEUP_FINISH.get(STAGE_MODELS[0].id)) return
+    heroFinish.current = finish
+  }, [finish])
+
+  const relay = (value: number) => {
+    /*
+      Sin desvío declarado no hay relevo que hacer: la gama presentaría ese
+      modelo en el mismo color que el hero y el buceo no tendría nada que
+      esconder detrás del telón.
+    */
+    const lineup = LINEUP_FINISH.get(STAGE_MODELS[0].id)
+    if (!lineup) return
+
+    const dark = value >= HANDOVER
+    if (dark === handedOver.current) return
+    handedOver.current = dark
+    setFinish(dark ? lineup : heroFinish.current)
   }
 
   useMotionValueEvent(scrollYProgress, 'change', (value) => {
     progress.current = value
     Object.assign(pose.current, poseAt(value, focus))
     paint()
+    relay(value)
   })
 
   useMotionValueEvent(outro, 'change', (value) => {

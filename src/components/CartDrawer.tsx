@@ -7,6 +7,7 @@ import { FREE_SHIPPING_FROM, useCart } from '@/lib/cart'
 import { pesos, pesosConCentavos, monthlyOf } from '@/lib/catalog'
 import { findPhone } from '@/lib/shop'
 import { easeOut, springDrawer } from '@/lib/motion'
+import { useScrollLock } from '@/lib/scroll'
 
 /**
  * El cajón del carrito. Entra por la derecha en cualquier ancho en lugar de
@@ -19,6 +20,8 @@ export function CartDrawer() {
   const { lines, count, subtotal, shipping, total, open, setOpen, setQuantity, remove } = useCart()
   const closeButton = useRef<HTMLButtonElement>(null)
 
+  useScrollLock(open)
+
   useEffect(() => {
     if (!open) return
 
@@ -26,15 +29,11 @@ export function CartDrawer() {
       if (event.key === 'Escape') setOpen(false)
     }
     document.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
     // El foco entra en la hoja, así que el siguiente Tab se queda dentro en
     // lugar de recorrer la página que hay detrás del velo.
     closeButton.current?.focus()
 
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = ''
-    }
+    return () => document.removeEventListener('keydown', onKey)
   }, [open, setOpen])
 
   const missingForFree = Math.max(0, FREE_SHIPPING_FROM - subtotal)
@@ -113,7 +112,15 @@ export function CartDrawer() {
                   </div>
                 )}
 
-                <ul className="flex-1 divide-y divide-hairline overflow-y-auto px-6">
+                {/*
+                  `data-lenis-prevent`: la lista tiene scroll propio y el
+                  suavizado global se queda con la rueda de todo el documento.
+                  Sin esto, rodar sobre el carrito no baja el carrito.
+                */}
+                <ul
+                  className="flex-1 divide-y divide-hairline overflow-y-auto px-6"
+                  data-lenis-prevent
+                >
                   {lines.map((line) => {
                     const phone = findPhone(line.phoneId)
                     return (

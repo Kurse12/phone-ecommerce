@@ -111,7 +111,18 @@ export default function CatalogPage() {
         {/* Panel fijo en escritorio. `sticky` y no `fixed`: tiene que dejar de
             seguir cuando llega al pie, no flotar sobre él. */}
         <aside className="hidden w-60 shrink-0 lg:block">
-          <div className="sticky top-24 max-h-[calc(100dvh-8rem)] overflow-y-auto pr-2">
+          {/*
+            `data-lenis-prevent`: con doce marcas y cinco escaleras de filtros
+            la columna desborda su propio alto, y el suavizado global se queda
+            con la rueda de todo el documento salvo donde se le diga. Es el
+            único panel de la tienda con scroll propio que convive con la página
+            —los otros dos son modales—, así que sin esto rodar sobre los
+            filtros mueve la rejilla de al lado.
+          */}
+          <div
+            className="sticky top-24 max-h-[calc(100dvh-8rem)] overflow-y-auto pr-2"
+            data-lenis-prevent
+          >
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-sm font-medium">Filtros</h2>
               {activeCount > 0 && (
@@ -221,7 +232,9 @@ export default function CatalogPage() {
                 </button>
               </header>
 
-              <div className="flex-1 overflow-y-auto px-5 py-5">{panel}</div>
+              <div className="flex-1 overflow-y-auto px-5 py-5" data-lenis-prevent>
+                {panel}
+              </div>
 
               <footer className="border-t border-hairline p-5">
                 <Button block onClick={() => setPanelOpen(false)}>

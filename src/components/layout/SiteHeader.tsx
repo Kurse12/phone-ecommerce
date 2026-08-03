@@ -8,6 +8,7 @@ import { useWishlist } from '@/lib/wishlist'
 import { PHONES, matchesQuery } from '@/lib/shop'
 import { brandName, pesos } from '@/lib/catalog'
 import { easeOut, springMove } from '@/lib/motion'
+import { useScrollLock } from '@/lib/scroll'
 
 const LINKS = [
   { to: '/catalogo', label: 'Catálogo' },
@@ -40,10 +41,11 @@ export function SiteHeader() {
     setSearchOpen(false)
   }, [location.pathname, location.search])
 
+  useScrollLock(menuOpen || searchOpen)
+
   /* Un panel del que no se sale con Escape es una trampa. */
   useEffect(() => {
-    const open = menuOpen || searchOpen
-    if (!open) return
+    if (!menuOpen && !searchOpen) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setMenuOpen(false)
@@ -51,11 +53,7 @@ export function SiteHeader() {
       }
     }
     document.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = ''
-    }
+    return () => document.removeEventListener('keydown', onKey)
   }, [menuOpen, searchOpen])
 
   useEffect(() => {

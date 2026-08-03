@@ -130,13 +130,57 @@ export const LINEUP_POSE: StagePose = {
   portrait: { y: 0.38, zoom: 0.5 },
 }
 
+/**
+ * El acabado con el que "La gama en 3D" presenta un modelo, cuando el suyo de
+ * portada no sirve allí.
+ *
+ * Vive aquí por la misma razón que `LINEUP_POSE`, y no en la sección: no es sólo
+ * suyo. El buceo que la antecede tiene que hacer este cambio de color *dentro*
+ * de su propio telón —el único tramo del recorrido en el que la pantalla está en
+ * negro opaco— o el teléfono cambia de color a la vista y se lee como un fallo
+ * de carga. Para eso las dos secciones tienen que estar de acuerdo en cuál es el
+ * color, y con el dato escrito en dos sitios el acuerdo dura hasta el primer
+ * retoque en uno de ellos.
+ *
+ * `finishes[0]` no puede expresar esto, que es lo que obliga a que exista: ese
+ * valor manda a la vez en la tarjeta del producto, en el hero y aquí, y lo que
+ * hace falta es justamente separar el tercero de los dos primeros. El Pro Max
+ * abre la página, vuelve a salir en el buceo y abre además la gama; con un único
+ * acabado, el mismo colorway salía tres veces seguidas.
+ *
+ * Azul intenso y no naranja: el naranja es el acabado de portada del 17 Pro, que
+ * es el tramo siguiente, y correr la repetición un puesto no es quitarla.
+ *
+ * Se resuelve a objetos al cargar el módulo y revienta si el id no existe, por
+ * lo mismo que `openingWith` en los datos: un id mal escrito devolvería en
+ * silencio el color repetido que esto viene a quitar, y eso no se ve leyendo el
+ * código, se ve mirando la página.
+ */
+export const LINEUP_FINISH = new Map(
+  Object.entries({ 'iphone-17-pro-max': 'azul-intenso' }).map(([phoneId, finishId]) => {
+    const finish = STAGE_MODELS.find((phone) => phone.id === phoneId)?.finishes.find(
+      (option) => option.id === finishId,
+    )
+    if (!finish) throw new Error(`la gama pide un acabado inexistente: ${phoneId}/${finishId}`)
+    return [phoneId, finish] as const
+  }),
+)
+
 type SceneEntry = { ratio: number; pose: RefObject<StagePose> }
 
 type StageContextValue = {
   /** The model currently rendered on the canvas. */
   model: Phone
   finish: Finish
-  setModel: (model: Phone) => void
+  /**
+   * Monta un modelo en el escenario.
+   *
+   * El segundo argumento es para las secciones que presentan un modelo en un
+   * acabado elegido en lugar del suyo de portada; ver `LINEUP_FINISH` en la
+   * gama. Omitido, manda el del producto, que es lo que quiere cualquiera que
+   * sólo esté cambiando de teléfono.
+   */
+  setModel: (model: Phone, finish?: Finish) => void
   setFinish: (finish: Finish) => void
   /**
    * What the lineup's call to action is pointing at, which is not the same
@@ -220,12 +264,23 @@ export function StageProvider({ children }: { children: ReactNode }) {
     Selecting a model has to reset the finish: finishes are per-model and a 16e
     has no "Naranja cósmico". Carrying the old finish id across would either
     crash the picker or silently paint the phone a colour you cannot buy.
+
+    Un acabado pedido a mano se aplica aunque el modelo ya esté montado, y esa
+    es justo la razón de que exista el argumento: a "La gama en 3D" se llega con
+    el Pro Max ya en escena —lo pone el buceo, y antes el hero—, así que sin
+    esto su tramo heredaría el color con el que venía y la petición de
+    presentarlo en otro no llegaría a ejecutarse nunca.
+
+    Sin acabado pedido y con el modelo ya montado no se toca nada, que es lo que
+    mantiene vivo el selector del hero: volver a declarar el mismo teléfono
+    —cosa que hacen el hero y el buceo cada vez que toman el escenario— no puede
+    deshacer el color que el cliente acaba de elegir a mano.
   */
-  const setModel = useCallback((next: Phone) => {
+  const setModel = useCallback((next: Phone, finish?: Finish) => {
     setModelState((current) => {
-      if (current.id === next.id) return current
-      setFinish(next.finishes[0])
-      return next
+      const same = current.id === next.id
+      if (!same || finish) setFinish(finish ?? next.finishes[0])
+      return same ? current : next
     })
   }, [])
 

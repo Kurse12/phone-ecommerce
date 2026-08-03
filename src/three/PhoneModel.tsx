@@ -20,6 +20,9 @@ import {
   type Model3dId,
 } from '@/lib/models3d'
 
+/** La respuesta de superficie declarada para una pieza concreta, si la hay. */
+type SurfaceOverride = NonNullable<Model3dAsset['surface']>[string]
+
 /** Target height in world units, so framing does not depend on the GLB's authored scale. */
 const TARGET_HEIGHT = 4.2
 
@@ -66,7 +69,7 @@ type PhoneModelProps = {
  * fields off the source and a standard material has none of them - every one
  * lands as `undefined` and the material renders black. Hence the explicit list.
  */
-function toPhysical(source: MeshStandardMaterial) {
+function toPhysical(source: MeshStandardMaterial, surface?: SurfaceOverride) {
   const physical = new MeshPhysicalMaterial()
   physical.name = source.name
   // Cloned, not aliased: these are the cached glTF's own objects, and writing a
@@ -84,7 +87,14 @@ function toPhysical(source: MeshStandardMaterial) {
   physical.transparent = source.transparent
   physical.opacity = source.opacity
   physical.side = source.side
-  physical.clearcoat = CLEARCOAT
+  /*
+    El barniz es lo primero que una pieza puede querer no tener: anodizado y
+    cristal se distinguen tanto por la capa de encima como por la rugosidad de
+    debajo. Va aquí y no en el efecto que pinta porque, a diferencia de la
+    metalicidad y la rugosidad, el acabado nunca lo toca: se escribe una vez y
+    sobrevive a los cambios de color.
+  */
+  physical.clearcoat = surface?.clearcoat ?? CLEARCOAT
   physical.clearcoatRoughness = CLEARCOAT_ROUGHNESS
   return physical
 }
@@ -180,7 +190,10 @@ export function PhoneModel({ model3d, finish, screenTint, onReady }: PhoneModelP
           the screws are already doing the right thing, and a clearcoat on all
           sixteen materials would be pure cost for no visible change.
         */
-        const copy = isBody || isRail ? toPhysical(mat) : (mat.clone() as MeshStandardMaterial)
+        const copy =
+          isBody || isRail
+            ? toPhysical(mat, asset.surface?.[mat.name])
+            : (mat.clone() as MeshStandardMaterial)
         copy.envMapIntensity = ENV_INTENSITY
         sharpen(copy, anisotropy)
 
@@ -244,8 +257,15 @@ export function PhoneModel({ model3d, finish, screenTint, onReady }: PhoneModelP
         */
         if (material.map && asset.mapAlbedo) colour.multiplyScalar(1 / asset.mapAlbedo)
         material.color = colour
-        material.metalness = finish.metalness
-        material.roughness = finish.roughness
+        /*
+          El acabado pone la superficie salvo donde el modelo diga otra cosa.
+          El color sí es siempre del acabado —el tinte del anodizado y el del
+          cristal que lleva encima son el mismo— y lo que cambia es cómo
+          responde cada pieza a la luz; ver `surface` en `models3d.ts`.
+        */
+        const surface = asset.surface?.[material.name]
+        material.metalness = surface?.metalness ?? finish.metalness
+        material.roughness = surface?.roughness ?? finish.roughness
         material.needsUpdate = true
       }
     }
