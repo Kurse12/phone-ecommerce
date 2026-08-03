@@ -230,10 +230,6 @@ export function Hero() {
             —cómo se gira el teléfono— lo dice la barra de abajo; aquí queda
             sólo lo que no puede contar la página funcionando.
           */}
-          <motion.p className="body-lg text-ink-soft" {...enter(0.12)}>
-            Somos distribuidor, no una marca: las doce a la vez, con el precio delante y el stock
-            real.
-          </motion.p>
 
           {/*
             Una sola llamada a la acción, y a propósito. Aquí hubo dos accesos
