@@ -1,6 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { motion, useMotionValue, useMotionValueEvent, useReducedMotion, useScroll } from 'motion/react'
-import { LINEUP_POSE, PRESENT_YAW, useStage, useStageScene, type StagePose } from '@/three/stage'
+import {
+  LINEUP_POSE,
+  PORTRAIT_SHRINK,
+  PRESENT_YAW,
+  useStage,
+  useStageScene,
+  type StagePose,
+} from '@/three/stage'
 import { INITIAL_MODEL_3D, MODELS_3D } from '@/lib/models3d'
 import { STAGE_MODELS } from '@/lib/shop'
 
@@ -26,6 +33,22 @@ const INSIDE_ZOOM = 17
 
 /** El teléfono no se acerca a nada mientras no haya un punto al que acercarse. */
 const CENTRE: [number, number, number] = [0, 0, 0]
+
+/**
+ * Qué parte de la cola de la sección tarda el telón en levantarse.
+ *
+ * La cola es la pantalla que la sección tarda en salir del encuadre una vez
+ * terminado el buceo. Como el telón va fijo y no tiene canto que delate su
+ * geometría, esto es puro criterio de ritmo: es el tiempo que tarda el teléfono
+ * en aparecer del negro, y es lo único que separa "sale por el otro lado" de
+ * "se enciende la luz".
+ *
+ * A la mitad de la cola el fundido dura tanto como la propia entrada de la
+ * gama, así que las dos cosas —el teléfono apareciendo y la ficha subiendo— van
+ * al mismo paso en vez de pisarse. Y de paso le regala al rig media pantalla más
+ * de amortiguado para posarse en la pose de la gama.
+ */
+const LIFT = 0.5
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 const span = (value: number, from: number, to: number) => clamp01((value - from) / (to - from))
@@ -61,7 +84,14 @@ function poseAt(progress: number, focus: [number, number, number]): StagePose {
   */
   const approach = smooth(span(progress, 0, 0.5))
   const dive = smooth(span(progress, 0.42, 0.86))
-  const exit = smooth(span(progress, 0.88, 1))
+  /*
+    La salida termina en 0,95 y no en 1 a propósito: el rig persigue la pose con
+    un amortiguado exponencial, así que acabar de escribirla no es acabar de
+    moverse. Rematándola antes del final de la sección, al teléfono le queda ese
+    último tramo —más el que tarda el telón en levantarse— para posarse, y todo
+    ello sigue ocurriendo detrás de negro opaco.
+  */
+  const exit = smooth(span(progress, 0.82, 0.95))
 
   /*
     El punto de mira entra con el acercamiento y se retira con la salida. Es lo
@@ -71,16 +101,18 @@ function poseAt(progress: number, focus: [number, number, number]): StagePose {
   */
   const aim = approach * (1 - exit)
 
+  const zoom = mix(
+    zoomMix(zoomMix(1, NEAR_ZOOM, approach), INSIDE_ZOOM, dive),
+    LINEUP_POSE.zoom,
+    exit,
+  )
+
   return {
     yaw: mix(mix(PRESENT_YAW, FLAT_BACK, approach), LINEUP_POSE.yaw, exit),
     pitch: mix(0, LINEUP_POSE.pitch, exit),
     x: mix(0, LINEUP_POSE.x, exit),
     y: mix(0, LINEUP_POSE.y, exit),
-    zoom: mix(
-      zoomMix(zoomMix(1, NEAR_ZOOM, approach), INSIDE_ZOOM, dive),
-      LINEUP_POSE.zoom,
-      exit,
-    ),
+    zoom,
     focus: [focus[0] * aim, focus[1] * aim, focus[2] * aim],
     /*
       Centrado, en contra del apaño que el rig aplica en vertical: bajar el
@@ -88,8 +120,18 @@ function poseAt(progress: number, focus: [number, number, number]): StagePose {
       lo único que hay en pantalla es la lente a la que se entra. Al final del
       recorrido pasa a la altura de la gama, para que el relevo detrás del telón
       no tenga nada que corregir.
+
+      Y el aumento hay que declararlo por la misma razón, aunque durante el
+      buceo no cambie nada: sin él, el rig resuelve el vertical por su cuenta
+      —el 72% de siempre— y la salida aterriza en 0,66 mientras la gama pide
+      0,50. El relevo se comía la diferencia de golpe y el teléfono encogía un
+      cuarto en el fotograma en el que la gama tomaba el escenario, que es
+      justamente lo que `LINEUP_POSE` existe para evitar.
     */
-    portrait: { y: mix(0, LINEUP_POSE.portrait?.y ?? 0, exit) },
+    portrait: {
+      y: mix(0, LINEUP_POSE.portrait?.y ?? 0, exit),
+      zoom: mix(zoom * PORTRAIT_SHRINK, LINEUP_POSE.portrait?.zoom ?? zoom, exit),
+    },
   }
 }
 
@@ -145,6 +187,24 @@ export function CameraDive() {
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] })
 
   /*
+    El recorrido del telón *después* del buceo, que el de arriba no cubre.
+
+    `end end` es exactamente el punto en el que el hijo pegajoso deja de estar
+    pegado, así que el progreso de arriba llega a 1 justo cuando el telón empieza
+    a subir con el documento. Clavado en 1, la opacidad se queda en negro entero
+    para siempre y lo que se ve no es un telón que se levanta sino un rectángulo
+    opaco que se va por arriba: su borde inferior es una línea recta que cruza la
+    pantalla y parte el teléfono por la mitad, que es exactamente el cuadrado
+    negro que aparecía a la salida.
+
+    Este segundo recorrido empieza donde acaba el otro y termina cuando la
+    sección sale del encuadre, o sea la pantalla que dura ese desplazamiento. Es
+    el sitio donde el telón tiene que apagarse, y hay de sobra: cuando llega a
+    cero el borde todavía está por debajo del teléfono.
+  */
+  const { scrollYProgress: outro } = useScroll({ target: ref, offset: ['end end', 'end start'] })
+
+  /*
     El telón, en dos capas. Primero un iris que se cierra desde los bordes, que
     es lo que hace leer el aumento como "entrar por un agujero" en vez de como
     "acercar la cámara"; después el negro plano, que se come lo que quede y tapa
@@ -162,12 +222,34 @@ export function CameraDive() {
   const iris = useMotionValue(0)
   const blackout = useMotionValue(0)
 
+  /*
+    Las dos capas del telón dependen de los dos recorridos a la vez, así que se
+    repintan desde un único sitio y cada oyente deja escrito el suyo antes de
+    llamar. Sin esto, el que se moviera último borraría la aportación del otro.
+  */
+  const lift = useRef(0)
+  const paint = () => {
+    const value = progress.current
+    const open = 1 - lift.current
+    copy.set(1 - smooth(span(value, 0, 0.24)))
+    iris.set(smooth(span(value, 0.44, 0.76)) * open)
+    /*
+      Cerrado del todo en 0,82, que es donde arranca la salida: el deshacer del
+      aumento —de diecisiete a uno— tiene que ocurrir entero detrás de negro
+      opaco, y con el telón todavía a medias se veía al teléfono salir volando.
+    */
+    blackout.set(smooth(span(value, 0.66, 0.82)) * open)
+  }
+
   useMotionValueEvent(scrollYProgress, 'change', (value) => {
     progress.current = value
     Object.assign(pose.current, poseAt(value, focus))
-    copy.set(1 - smooth(span(value, 0, 0.24)))
-    iris.set(smooth(span(value, 0.44, 0.8)))
-    blackout.set(smooth(span(value, 0.72, 0.9)))
+    paint()
+  })
+
+  useMotionValueEvent(outro, 'change', (value) => {
+    lift.current = smooth(span(value, 0, LIFT))
+    paint()
   })
 
   /*
@@ -206,13 +288,34 @@ export function CameraDive() {
           </motion.div>
         </div>
 
+        {/*
+          Las dos capas del telón van fijas al encuadre, y no `absolute` dentro
+          del hijo pegajoso como todo lo demás de aquí.
+
+          Pegadas al hijo, el telón hereda su geometría, y ese hijo deja de estar
+          pegado en cuanto la sección termina: el rectángulo negro se va hacia
+          arriba con el documento y su canto inferior —una línea recta a lo ancho
+          de la pantalla— cruza el encuadre entero. Con el teléfono detrás, el
+          canto lo corta por la mitad y se ve el chasis a plena luz por debajo y
+          apagado por encima. Bajarle la opacidad no lo arregla, sólo lo
+          atenúa: mientras al rectángulo le quede algo de negro y el canto esté
+          dentro del encuadre, el corte se ve.
+
+          Fijas no hay canto que ver. El telón es siempre exactamente el
+          encuadre, esté la sección donde esté, y lo único que lo hace aparecer y
+          desaparecer es la opacidad. `fixed` aquí es contra el viewport de
+          verdad —ni `sticky` ni `overflow-hidden` crean bloque contenedor para
+          un fijo— y el orden de pintado no se mueve: siguen siendo los últimos
+          hijos de la sección, o sea por encima del lienzo y por debajo de la
+          barra superior.
+        */}
         <motion.div
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,transparent_0%,transparent_16%,var(--color-canvas)_74%)]"
+          className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_50%_50%,transparent_0%,transparent_16%,var(--color-canvas)_74%)]"
           style={{ opacity: iris }}
           aria-hidden
         />
         <motion.div
-          className="pointer-events-none absolute inset-0 bg-canvas"
+          className="pointer-events-none fixed inset-0 bg-canvas"
           style={{ opacity: blackout }}
           aria-hidden
         />

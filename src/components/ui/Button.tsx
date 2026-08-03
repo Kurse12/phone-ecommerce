@@ -3,7 +3,7 @@ import { ArrowUpRight } from '@phosphor-icons/react'
 import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 
 type Variant = 'primary' | 'ghost'
-type Size = 'md' | 'lg'
+type Size = 'sm' | 'md' | 'lg'
 
 /*
   El contraste es la razón entera de que la variante primaria lleve texto casi
@@ -21,7 +21,15 @@ const WELLS: Record<Variant, string> = {
   ghost: 'bg-white/8',
 }
 
+/*
+  `sm` existe para un solo caso: un botón anidado dentro de otra píldora. Ahí el
+  tamaño normal deja la cápsula exterior con dos píxeles de aire a cada lado y
+  el conjunto se lee como un botón con un borde raro en vez de como un control
+  dentro de una barra. Fuera de ese caso no hay que usarlo: un botón de 36px de
+  alto suelto en la página es un botón que cuesta acertar.
+*/
 const SIZES: Record<Size, string> = {
+  sm: 'py-2 text-sm',
   md: 'py-2.5 text-[0.9375rem]',
   lg: 'py-3.5 text-base',
 }

@@ -2,6 +2,17 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useStage } from '@/three/stage'
 import { springMove } from '@/lib/motion'
 import { MODELS_3D } from '@/lib/models3d'
+import type { Phone } from '@/lib/catalog'
+
+/**
+ * Si este modelo admite que le cambien el acabado.
+ *
+ * Exportado porque el selector no siempre está solo: cuando vive dentro de una
+ * tarjeta, la tarjeta necesita saber lo mismo que él para no dejar un separador
+ * y un hueco encima de un componente que ha devuelto `null`.
+ */
+export const canPickFinish = (model: Phone) =>
+  !(model.model3d && MODELS_3D[model.model3d].bakedFinish)
 
 /**
  * Finish selector for the active model, wired straight to the shared stage.
@@ -31,7 +42,7 @@ export function FinishPicker({
 
   const swatch = size === 'sm' ? 'size-5' : 'size-6'
 
-  if (model.model3d && MODELS_3D[model.model3d].bakedFinish) return null
+  if (!canPickFinish(model)) return null
 
   return (
     <div className={`flex flex-col gap-2.5 ${align === 'end' ? 'items-end' : 'items-start'}`}>

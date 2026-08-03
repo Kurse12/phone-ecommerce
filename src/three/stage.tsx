@@ -26,6 +26,21 @@ export type StagePose = {
   /** Base yaw in radians, before drag is added. */
   yaw: number
   pitch: number
+  /**
+   * Inclinación en el plano de la pantalla, en radianes. Opcional, y `0` en
+   * todas las secciones menos la portada.
+   *
+   * No es un tercer eje del objeto sino del encuadre: el rig lo aplica en un
+   * grupo por fuera del que lleva `yaw` y `pitch`, así que ladea el teléfono ya
+   * girado —como se ladea una cámara— en lugar de mezclarse con la pose. Por
+   * eso puede convivir con el arrastre sin pelearse: el dedo sigue moviendo los
+   * dos ejes de dentro y esto se queda quieto por fuera.
+   *
+   * La portada lo usa porque un teléfono perfectamente a plomo, sangrado por
+   * abajo, se lee como un recorte pegado; ladeado unos grados vuelve a leerse
+   * como un objeto que alguien sostiene.
+   */
+  roll?: number
   /** -1 = left edge, 0 = centre, 1 = right edge. */
   x: number
   /** -1 = bottom, 0 = centre, 1 = top. */
@@ -77,6 +92,18 @@ export type StagePose = {
 export const PRESENT_YAW = Math.PI * 0.75
 
 export const DEFAULT_POSE: StagePose = { yaw: PRESENT_YAW, pitch: 0, x: 0, y: 0, zoom: 1 }
+
+/**
+ * Cuánto encoge el rig el modelo en vertical cuando la sección no declara su
+ * propio `portrait.zoom`.
+ *
+ * Vive aquí y no en el rig porque no sólo lo aplica el rig: una sección que
+ * *sí* declara el suyo y quiere partir del automático —el buceo, mientras
+ * todavía no ha empezado a entregar el escenario— tiene que multiplicar por
+ * exactamente lo mismo. Con el número escrito en los dos sitios, el primer
+ * retoque en uno mete un salto de tamaño en el relevo del otro.
+ */
+export const PORTRAIT_SHRINK = 0.72
 
 /**
  * Dónde se planta el teléfono en "La gama en 3D".

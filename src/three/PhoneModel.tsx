@@ -1,6 +1,16 @@
 import { useEffect, useMemo } from 'react'
 import { useGLTF } from '@react-three/drei'
-import { Box3, Color, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Vector3 } from 'three'
+import { useThree } from '@react-three/fiber'
+import {
+  Box3,
+  Color,
+  Mesh,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  Object3D,
+  Vector3,
+  type Texture,
+} from 'three'
 import type { Finish } from '@/lib/catalog'
 import {
   DRACO_PATH,
@@ -80,6 +90,40 @@ function toPhysical(source: MeshStandardMaterial) {
 }
 
 /**
+ * Sube el filtrado anisotrópico de los mapas de un material al máximo que
+ * permita la tarjeta.
+ *
+ * El filtro trilineal por defecto muestrea un cuadrado, y en cuanto una
+ * superficie se ve muy escorada el píxel ya no cubre un cuadrado en la textura
+ * sino una tira larga y fina. Muestrear un cuadrado ahí es promediar de más en
+ * un eje y de menos en el otro: los mapas de normales y de rugosidad se
+ * emborronan justo donde el chasis se va de canto, que en una pose de tres
+ * cuartos es media espalda del teléfono. El resultado es un aluminio que se
+ * apaga hacia el borde en vez de estirar el reflejo.
+ *
+ * Las texturas vienen de la caché del cargador y aquí sí se escriben en el
+ * original, no en una copia: a diferencia del color de un acabado, esto no es
+ * una decisión de esta instancia sino un ajuste de calidad idéntico para
+ * cualquiera que abra el mismo archivo. Duplicar la textura para cambiarlo
+ * costaría otra subida a la GPU a cambio de exactamente el mismo píxel.
+ */
+function sharpen(material: MeshStandardMaterial, anisotropy: number) {
+  const maps: (Texture | null)[] = [
+    material.map,
+    material.normalMap,
+    material.roughnessMap,
+    material.metalnessMap,
+    material.aoMap,
+    material.emissiveMap,
+  ]
+  for (const map of maps) {
+    if (!map || map.anisotropy >= anisotropy) continue
+    map.anisotropy = anisotropy
+    map.needsUpdate = true
+  }
+}
+
+/**
  * Trims the scene down to the one phone a multi-phone GLB is supposed to
  * contribute.
  *
@@ -115,6 +159,7 @@ function isolate(scene: Object3D, name: string) {
 export function PhoneModel({ model3d, finish, screenTint, onReady }: PhoneModelProps) {
   const asset: Model3dAsset = MODELS_3D[model3d]
   const { scene } = useGLTF(asset.url, DRACO_PATH)
+  const anisotropy = useThree((state) => state.gl.capabilities.getMaxAnisotropy())
 
   const { model, body, rails, screens } = useMemo(() => {
     const model = asset.isolate ? isolate(scene.clone(true), asset.isolate) : scene.clone(true)
@@ -137,6 +182,7 @@ export function PhoneModel({ model3d, finish, screenTint, onReady }: PhoneModelP
         */
         const copy = isBody || isRail ? toPhysical(mat) : (mat.clone() as MeshStandardMaterial)
         copy.envMapIntensity = ENV_INTENSITY
+        sharpen(copy, anisotropy)
 
         if (isBody) body.push(copy)
         if (isRail) rails.push(copy)
@@ -180,7 +226,7 @@ export function PhoneModel({ model3d, finish, screenTint, onReady }: PhoneModelP
     root.rotation.y = asset.yawOffset ?? 0
 
     return { model: root, body, rails, screens }
-  }, [scene, asset])
+  }, [scene, asset, anisotropy])
 
   /*
     Colour is written straight onto the material rather than swapping materials,

@@ -104,6 +104,24 @@ body {
   Tracking is size-specific, never one value for everything: large display type
   reads too loose as it grows, small caps type reads too tight.
 */
+/*
+  El titular de la portada, y sólo ese. No es `display-xl` más grande: a este
+  cuerpo el peso 500 se empasta y el interletrado de −0,035em se abre, así que
+  el peso baja a 450 y el interletrado cierra a −0,048em. Un tamaño que se usa
+  una vez en toda la tienda puede permitirse una entrada propia; usado dos veces
+  ya no sería un titular, sería el cuerpo de texto de la página.
+
+  El límite inferior del `clamp` es lo que decide el móvil: a 3rem la frase
+  entra en tres líneas en 390px, que es el máximo que puede envolver antes de
+  empujar al teléfono fuera de la pantalla.
+*/
+@utility display-hero {
+  font-size: clamp(3rem, 8.6vw, 7.5rem);
+  line-height: 0.94;
+  letter-spacing: -0.048em;
+  font-weight: 450;
+}
+
 @utility display-xl {
   font-size: clamp(2.75rem, 7vw, 5.25rem);
   line-height: 1.02;
@@ -174,6 +192,57 @@ body {
     rgb(8 8 10 / 0.88) 26%,
     rgb(8 8 10 / 0) 54%
   );
+}
+
+/*
+  El velo de la portada, que llega más abajo que el de arriba.
+
+  Es el mismo mecanismo y por eso está aquí al lado, pero la medida no puede ser
+  la misma: la gama pone dos líneas sobre el teléfono y la portada pone cuatro
+  —titular, argumento, botón— y encima con un titular que envuelve a tres líneas
+  en cuanto la pantalla baja de 360px. Con el corte al 54% del otro, en un móvil
+  bajito la llamada a la acción aterrizaba sobre el aluminio.
+
+  El 62% es el compromiso: cubre la pila de texto en la pantalla más apretada
+  que hay que soportar y en una alta se queda en una caída suave sobre el borde
+  superior del chasis, que ahí ya no tapa nada porque no hay texto encima.
+*/
+@utility hero-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgb(8 8 10 / 0.94) 0%,
+    rgb(8 8 10 / 0.86) 30%,
+    rgb(8 8 10 / 0.45) 46%,
+    rgb(8 8 10 / 0) 62%
+  );
+}
+
+/*
+  La atmósfera de la portada: tres manchas muy abiertas que separan el teléfono
+  del fondo plano sin dibujar ningún borde.
+
+  Va *encima* del lienzo y no detrás, a propósito. Detrás, el chasis —que es
+  casi todo reflejo— la tapa entera y no queda nada del halo; delante y a estas
+  opacidades funciona como el velo de una lente, que es exactamente donde el ojo
+  espera encontrarlo en una foto de producto.
+
+  Dos naranjas y un frío, en ese orden de importancia. El frío existe sólo para
+  que el naranja tenga contra qué leerse: sin él las tres manchas son la misma y
+  el resultado es una viñeta, no una iluminación.
+*/
+@utility hero-bloom {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(48% 44% at 64% 48%, rgb(232 93 47 / 0.17), transparent 70%),
+    radial-gradient(42% 40% at 94% 2%, rgb(150 168 204 / 0.13), transparent 72%),
+    radial-gradient(48% 28% at 10% 102%, rgb(232 93 47 / 0.09), transparent 74%);
 }
 
 /*

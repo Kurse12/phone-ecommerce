@@ -1,14 +1,23 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { Environment, Lightformer, PerspectiveCamera, useGLTF } from '@react-three/drei'
+import {
+  Environment,
+  Lightformer,
+  PerformanceMonitor,
+  PerspectiveCamera,
+  useGLTF,
+} from '@react-three/drei'
 import { useReducedMotion } from 'motion/react'
 import { ACESFilmicToneMapping, Group, Vector3 } from 'three'
 import { PhoneModel } from './PhoneModel'
-import { useStage } from './stage'
+import { PORTRAIT_SHRINK, useStage } from './stage'
 import { DRACO_PATH, INITIAL_MODEL_3D, MODELS_3D } from '@/lib/models3d'
 
 /** Exponential damping rate for pose handovers between sections. */
 const POSE_LAMBDA = 2.6
+
+/** Eje de la inclinación de encuadre. Constante: el bucle no reserva. */
+const ROLL_AXIS = new Vector3(0, 0, 1)
 
 /**
  * Cuánto retrocede el ángulo cuando entra un teléfono nuevo: una vuelta entera.
@@ -28,7 +37,20 @@ type RigProps = {
 }
 
 function Rig({ reduceMotion, onReady }: RigProps) {
-  const group = useRef<Group>(null)
+  /*
+    Dos grupos y no uno. El de fuera lleva la posición, el aumento y la
+    inclinación de encuadre; el de dentro, el giro y el cabeceo del propio
+    teléfono —más el arrastre—.
+
+    Podrían ser el mismo objeto: un Euler tiene tres ángulos. Pero en un único
+    Euler los tres se multiplican en el mismo sitio, así que el `roll` dejaría
+    de ser "ladear la cámara" y pasaría a mezclarse con el giro: el teléfono
+    cabecearía o se abriría de más según por dónde fuese el arrastre. Separados,
+    la composición es exactamente lo que dice el nombre —se ladea el resultado
+    ya girado— y el dedo sigue mandando sobre dos ejes limpios.
+  */
+  const outer = useRef<Group>(null)
+  const inner = useRef<Group>(null)
   const { model, finish, getPose, drag } = useStage()
 
   /*
@@ -37,7 +59,7 @@ function Rig({ reduceMotion, onReady }: RigProps) {
     the one place on this page where 1:1 tracking is the entire point of the
     interaction.
   */
-  const current = useRef({ yaw: 0, pitch: 0, x: 0, y: 0, zoom: 1, fx: 0, fy: 0, fz: 0 })
+  const current = useRef({ yaw: 0, pitch: 0, roll: 0, x: 0, y: 0, zoom: 1, fx: 0, fy: 0, fz: 0 })
 
   /* Reutilizado cada fotograma: el bucle de dibujo no es sitio para reservar. */
   const anchor = useRef(new Vector3())
@@ -53,7 +75,7 @@ function Rig({ reduceMotion, onReady }: RigProps) {
   const presented = useRef<string | null>(null)
 
   useFrame((state, delta) => {
-    if (!group.current) return
+    if (!outer.current || !inner.current) return
 
     const pose = getPose()
     const { viewport } = state
@@ -74,7 +96,7 @@ function Rig({ reduceMotion, onReady }: RigProps) {
     const tall = pose.portrait
     const poseX = portrait ? (tall?.x ?? pose.x * 0.18) : pose.x
     const poseY = portrait ? (tall?.y ?? pose.y - 0.3) : pose.y
-    const poseZoom = portrait ? (tall?.zoom ?? pose.zoom * 0.72) : pose.zoom
+    const poseZoom = portrait ? (tall?.zoom ?? pose.zoom * PORTRAIT_SHRINK) : pose.zoom
 
     const targetX = poseX * (viewport.width / 2)
     const targetY = poseY * (viewport.height / 2)
@@ -106,6 +128,7 @@ function Rig({ reduceMotion, onReady }: RigProps) {
 
     c.yaw += (pose.yaw - c.yaw) * step
     c.pitch += (pose.pitch - c.pitch) * step
+    c.roll += ((pose.roll ?? 0) - c.roll) * step
     c.x += (targetX - c.x) * step
     c.y += (targetY - c.y) * step
     c.zoom += (targetZoom - c.zoom) * step
@@ -113,16 +136,18 @@ function Rig({ reduceMotion, onReady }: RigProps) {
     c.fy += ((focus ? focus[1] : 0) - c.fy) * step
     c.fz += ((focus ? focus[2] : 0) - c.fz) * step
 
-    group.current.rotation.y = c.yaw + drag.rotY.get()
-    group.current.rotation.x = c.pitch + drag.rotX.get()
-    group.current.scale.setScalar(c.zoom)
+    inner.current.rotation.y = c.yaw + drag.rotY.get()
+    inner.current.rotation.x = c.pitch + drag.rotX.get()
+    outer.current.rotation.z = c.roll
+    outer.current.scale.setScalar(c.zoom)
 
     /*
       La pose coloca un punto del teléfono, no el teléfono entero, y ese punto
-      es `focus`. Un hijo del grupo acaba en `posición + R·S·p`, así que para
-      dejar `p` clavado en el destino hay que restar por dónde cae ya: se le
-      aplica el mismo giro que acaba de escribirse arriba —el del propio grupo,
-      leído tal cual, para que incluya el arrastre— y el mismo aumento.
+      es `focus`. Con los dos grupos, un hijo acaba en
+      `posición + Rz·S·Rxy·p`, así que para dejar `p` clavado en el destino hay
+      que restar por dónde cae ya: se le aplican los mismos dos giros que acaban
+      de escribirse arriba —el de dentro leído tal cual, para que incluya el
+      arrastre— y el mismo aumento.
 
       Con `focus` en el centro esto vale cero y el encuadre es el de siempre.
       Con `focus` en el módulo de cámara, el teléfono se desplaza para dejarlo
@@ -131,20 +156,23 @@ function Rig({ reduceMotion, onReady }: RigProps) {
     */
     const offset = anchor.current
       .set(c.fx, c.fy, c.fz)
-      .applyEuler(group.current.rotation)
+      .applyEuler(inner.current.rotation)
+      .applyAxisAngle(ROLL_AXIS, c.roll)
       .multiplyScalar(c.zoom)
 
-    group.current.position.set(c.x - offset.x, c.y - offset.y, 0)
+    outer.current.position.set(c.x - offset.x, c.y - offset.y, 0)
   })
 
   return (
-    <group ref={group}>
-      <PhoneModel
-        model3d={model.model3d ?? '17-pro'}
-        finish={finish}
-        screenTint={model.screenTint}
-        onReady={onReady}
-      />
+    <group ref={outer}>
+      <group ref={inner}>
+        <PhoneModel
+          model3d={model.model3d ?? '17-pro'}
+          finish={finish}
+          screenTint={model.screenTint}
+          onReady={onReady}
+        />
+      </group>
     </group>
   )
 }
@@ -179,6 +207,42 @@ function useIdlePreload() {
 }
 
 /**
+ * Cuánto se dibuja por encima de la densidad real de la pantalla, y hasta
+ * dónde.
+ *
+ * El `antialias: true` del contexto es multimuestreo, y el multimuestreo sólo
+ * sabe de siluetas: promedia la cobertura de cada borde de geometría y no toca
+ * lo que pasa *dentro* del triángulo. En un chasis de aluminio casi todo lo que
+ * cintila está dentro: el filete del marco, el canto biselado y el reflejo
+ * estrecho que recorre la espalda son sombreado, no borde, y a un fragmento por
+ * píxel un reflejo más fino que el píxel aparece y desaparece según el ángulo.
+ * Eso es el hormigueo que se ve al girar el teléfono, y ninguna cantidad de
+ * multimuestreo lo arregla.
+ *
+ * Dibujar por encima y dejar que el navegador reduzca sí: cada píxel de pantalla
+ * pasa a ser la media de dos y pico, que es supermuestreo y es la única técnica
+ * que ataca los dos problemas a la vez.
+ *
+ * 1,6 y no 2 porque el coste va al cuadrado: 1,6 son 2,6 veces los píxeles y
+ * cubre la mayor parte de la mejora visible, mientras que 2 son 4 y ya se nota
+ * en un portátil integrado. El techo de 2,6 es para las pantallas de densidad 3,
+ * donde el píxel es tan pequeño que el hormigueo ya no se resuelve y multiplicar
+ * sería pagar por nada.
+ */
+const SUPERSAMPLE = 1.6
+const MAX_DPR = 2.6
+
+/**
+ * A dónde se cae si el monitor de rendimiento decide que no da.
+ *
+ * Sigue siendo la densidad nativa —nunca por debajo, que se vería peor que
+ * antes de todo esto—; lo que se abandona es el supermuestreo.
+ */
+const FLOOR_DPR = 1.75
+
+const deviceDpr = () => (typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1)
+
+/**
  * The page's one WebGL surface: a fixed, non-interactive layer that every
  * section shares.
  *
@@ -198,6 +262,15 @@ export default function GlobalStage() {
   const [ready, setReady] = useState(false)
   const handleReady = useCallback(() => setReady(true), [])
   useIdlePreload()
+
+  /*
+    Se arranca optimista y se baja si hace falta, y no al revés. Subir la
+    resolución a mitad de scroll es un cambio visible —el teléfono se afila de
+    golpe— mientras que bajarla ocurre justo cuando la atención ya está en que
+    algo va a trompicones. En una máquina que aguanta, esto no se ejecuta nunca.
+  */
+  const [dpr, setDpr] = useState(() => Math.min(deviceDpr() * SUPERSAMPLE, MAX_DPR))
+  const downgrade = useCallback(() => setDpr(Math.min(deviceDpr(), FLOOR_DPR)), [])
 
   /*
     `-z-10` y no `z-0`. El lienzo se monta dentro de `main`, que es quien crea el
@@ -221,7 +294,7 @@ export default function GlobalStage() {
 
       <Canvas
         className={`transition-opacity duration-1000 ease-[var(--ease-out)] ${ready ? 'opacity-100' : 'opacity-0'}`}
-        dpr={[1, 2]}
+        dpr={dpr}
         gl={{
           antialias: true,
           alpha: true,
@@ -230,6 +303,14 @@ export default function GlobalStage() {
         }}
       >
         <PerspectiveCamera makeDefault fov={32} position={[0, 0, 9.6]} />
+
+        {/*
+          El seguro del supermuestreo. `onFallback` sólo salta después de que la
+          medida haya cruzado el umbral tres veces, así que un tirón aislado
+          —descodificar el GLB siguiente, una pestaña que vuelve del fondo— no
+          cuenta; hace falta que la página vaya realmente mal.
+        */}
+        <PerformanceMonitor flipflops={3} onFallback={downgrade} />
 
         <Suspense fallback={null}>
           <Rig reduceMotion={reduceMotion} onReady={handleReady} />
