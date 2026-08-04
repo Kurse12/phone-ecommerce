@@ -244,8 +244,8 @@ body {
 }
 
 /*
-  El fondo de la tienda: una nube de puntos de densidad variable, en lugar de
-  las tres manchas radiales que hacían de atmósfera antes.
+  La atmósfera de la portada: una nube de puntos de densidad variable, en lugar
+  de las tres manchas radiales que hacían este trabajo antes.
 
   Sale de `assets/Random Dot Patterns by Bethany Boss.ai`, primera lámina. Los
   puntos son círculos vectoriales de radio constante —lo único que varía es
@@ -253,10 +253,17 @@ body {
   la propia nube: la lámina original es un folio con el dibujo flotando dentro y
   repetir ese folio habría repetido también sus márgenes en blanco.
 
-  Un solo color y una sola opacidad, cocidos en el SVG. Es un fondo, y un fondo
-  que se usa en dos sitios distintos —la capa fija de aquí abajo y la superficie
-  de cada sección— tiene que ser literalmente el mismo dibujo en los dos o el
-  empalme se ve.
+  Una sola capa, y por debajo de todo. La monta `RootLayout` y sólo en la raíz,
+  que es la única ruta con escenario 3D; dentro de la portada aflora donde el
+  documento es transparente —cabecera, picado de cámara y gama— y desaparece
+  bajo `page-surface` en las secciones de producto. Es la misma frontera que ya
+  decide dónde se ve el lienzo, así que el patrón no dibuja una división nueva:
+  acompaña a la que hay.
+
+  Vive fuera de `main` a propósito. Ahí dentro competiría con el contexto de
+  apilado que crea la sección y quedaría por encima del lienzo, que va en
+  `-z-10`; fuera, basta un z por debajo del de `main` y el orden —puntos,
+  lienzo, velo, contenido— queda dicho de una vez.
 */
 @utility dot-field {
   position: fixed;
@@ -274,23 +281,13 @@ body {
   site so the rule above has something to point at, and so switching the whole
   store back to a translucent treatment is one declaration.
 
-  Lleva los puntos encima del canvas opaco, y no los hereda de la capa fija,
-  porque es opaca por definición: cualquier cosa que esté detrás del documento
-  —el lienzo 3D y la capa de puntos incluidos— queda tapada aquí. Es la única
-  forma de que el patrón llegue al catálogo y a las fichas y no sólo a la
-  portada.
-
-  Sin `background-attachment: fixed`, que sería lo que alinearía el patrón de
-  cada sección con el de la capa fija: son diez secciones y repintar diez
-  fondos anclados al viewport en cada fotograma de scroll es exactamente el
-  coste que evita la nota del grano. El desfase que queda al empezar cada
-  sección no se lee, porque la nube no tiene rejilla contra la que medirlo.
+  Tapa también la capa de puntos, y eso es lo que se busca: el patrón es el
+  fondo de la parte de la tienda que enseña producto en 3D, no el papel sobre el
+  que se imprime el catálogo. Una rejilla de cuarenta y ocho fichas ya tiene
+  bastante que mirar sin una textura por debajo.
 */
 @utility page-surface {
   background-color: var(--color-canvas);
-  background-image: url('./assets/dot-field.svg');
-  background-size: var(--dot-tile) auto;
-  background-repeat: repeat;
 }
 
 /*

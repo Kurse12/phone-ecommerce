@@ -42,13 +42,19 @@ export function RootLayout() {
   return (
     <>
       {/*
-        El fondo de puntos; ver `dot-field`. Va fuera de `main` y sin z propio
-        para que quede por debajo de él —y por tanto por debajo del lienzo 3D,
-        que se monta dentro— y aflore sólo donde la página no es opaca: la
-        portada, la gama y los huecos entre secciones. Las secciones opacas
-        llevan el mismo patrón por su cuenta desde `page-surface`.
+        El fondo de puntos; ver `dot-field`. Va fuera de `main` para quedar por
+        debajo de él —y por tanto por debajo del lienzo 3D, que se monta dentro—
+        y aflorar sólo donde la portada es transparente: la cabecera, el picado
+        de cámara y la gama. Las secciones de producto de la propia portada lo
+        tapan con `page-surface`.
+
+        Sólo en la raíz, y por la misma razón por la que el escenario 3D sólo se
+        monta ahí (ver `HomePage`): el patrón es la atmósfera de ese escenario,
+        no el papel de la tienda. En el catálogo y en las fichas no hay nada
+        detrás a lo que dar aire, y una trama bajo una rejilla de cincuenta
+        modelos es ruido compitiendo con la foto de producto.
       */}
-      <div className="dot-field" aria-hidden />
+      {pathname === '/' && <div className="dot-field" aria-hidden />}
 
       <SiteHeader />
 
