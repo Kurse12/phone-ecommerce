@@ -10,6 +10,7 @@ import type { TradeInModel } from '@/data/tradeIn'
 import { pesos } from '@/lib/catalog'
 import { easeOut } from '@/lib/motion'
 import { useLenis } from '@/lib/scroll'
+import { whatsappLink } from '@/lib/whatsapp'
 import {
   BATTERY_OPTIONS,
   BLOCKERS,
@@ -18,6 +19,7 @@ import {
   EXTRA_OPTIONS,
   FAULT_OPTIONS,
   SCREEN_OPTIONS,
+  quoteMessage,
   quoteTradeIn,
   saveQuote,
   type BlockerId,
@@ -69,8 +71,9 @@ type StepId = (typeof STEPS)[number]
  * pasos y la barra de avance.
  *
  * El formulario no se envía a ninguna parte. No hay `<form>` con submit porque
- * no hay nada que enviar: el cálculo es local y el único botón que actúa es el
- * de guardar la tasación, que escribe un código en este navegador.
+ * no hay nada que enviar: el cálculo es local, guardar la tasación escribe un
+ * código en este navegador y mandarla por WhatsApp abre una conversación con el
+ * texto ya escrito, que la manda el cliente desde su aplicación o no la manda.
  */
 export default function TradeInPage() {
   const reduceMotion = useReducedMotion()
@@ -168,17 +171,40 @@ export default function TradeInPage() {
     // exactamente lo que este formulario evita.
     update({ modelId: model.id, storageId: '' })
 
+  /** Devuelve el registro además de guardarlo: el envío por WhatsApp lo necesita
+   *  en el mismo clic, y esperar al siguiente render para leerlo del estado
+   *  dejaría el mensaje sin código justo la primera vez. */
   const storeQuote = () => {
     if (quote?.status !== 'ok') return
     const storage =
       quote.model.storages.find((item) => item.id === answers.storageId) ?? quote.model.storages[0]
-    setSaved(
-      saveQuote({
-        modelName: quote.model.name,
-        storageLabel: storage.label,
-        total: quote.total,
-      }),
-    )
+    const record = saveQuote({
+      modelName: quote.model.name,
+      storageLabel: storage.label,
+      total: quote.total,
+    })
+    setSaved(record)
+    return record
+  }
+
+  /*
+    La tasación, por WhatsApp.
+
+    El mensaje se compone entero aquí y no se manda a ninguna parte: `wa.me` abre
+    la conversación con el texto ya escrito y quien decide enviarlo es el cliente
+    desde su propia aplicación. Esta página no conoce su número ni se lo pide,
+    que es la misma promesa que hace el botón de guardar.
+
+    Se abre en una pestaña nueva porque en el escritorio `wa.me` resuelve a
+    WhatsApp Web: llevándose la pestaña actual, volver al cotizador sería el
+    botón de atrás y la tasación se habría perdido. El `noopener` es el de
+    siempre —la página de destino no tiene por qué poder tocar esta—, y va en
+    `window.open` en lugar de en un `<a>` porque antes de salir hay que guardar.
+  */
+  const sendQuote = () => {
+    if (!quote) return
+    const record = quote.status === 'ok' ? (saved ?? storeQuote()) : undefined
+    window.open(whatsappLink(quoteMessage(quote, answers, record)), '_blank', 'noopener,noreferrer')
   }
 
   const model = quote?.model
@@ -355,7 +381,7 @@ export default function TradeInPage() {
                     es tiempo de otro gastado a sabiendas. */}
               {blocked && (
                 <div className="mt-6">
-                  <QuotePanel quote={quote} saved={saved} onSave={storeQuote} />
+                  <QuotePanel quote={quote} saved={saved} onSave={storeQuote} onSend={sendQuote} />
                 </div>
               )}
             </>
@@ -442,7 +468,7 @@ export default function TradeInPage() {
             />
           )}
 
-          {done && <QuotePanel quote={quote} saved={saved} onSave={storeQuote} />}
+          {done && <QuotePanel quote={quote} saved={saved} onSave={storeQuote} onSend={sendQuote} />}
         </motion.div>
 
         {/* --------------------------------------------------------- navegación */}

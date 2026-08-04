@@ -20,7 +20,7 @@
 */
 
 import { findTradeInModel, type TradeInModel } from '@/data/tradeIn'
-import type { Os } from './catalog'
+import { pesos, type Os } from './catalog'
 import { readStored, writeStored } from './storage'
 
 /* ------------------------------------------------------------- respuestas */
@@ -211,6 +211,18 @@ export type TradeInQuote =
 const round1k = (value: number) => Math.round(value / 1000) * 1000
 
 /**
+ * Un ajuste del desglose, con su signo delante.
+ *
+ * El menos es el matemático (U+2212) y no el guion del teclado, que a este
+ * cuerpo se confunde con un separador, y la separación es un espacio duro para
+ * que el signo no se quede solo al final de una línea. Lo usan la tabla del
+ * panel y el mensaje de WhatsApp: un descuento que llega sin el menos delante se
+ * lee como una suma, y esa es una diferencia de cientos de miles de pesos.
+ */
+export const signedPesos = (amount: number) =>
+  `${amount < 0 ? '−' : '+'} ${pesos.format(Math.abs(amount))}`
+
+/**
  * Tasa el equipo descrito en `answers`.
  *
  * Devuelve `null` si todavía no hay modelo elegido —no hay nada que calcular—,
@@ -336,3 +348,114 @@ export function saveQuote(input: Omit<SavedQuote, 'code' | 'createdAt'>): SavedQ
 
 export const quoteExpiry = (createdAt: string) =>
   new Date(new Date(createdAt).getTime() + QUOTE_VALID_DAYS * 24 * 60 * 60 * 1000)
+
+/* ------------------------------------------------------ mensaje para el local */
+
+/*
+  La tasación en texto plano, para mandarla por WhatsApp.
+
+  El mensaje lo escribe este módulo y no el componente por la misma razón por la
+  que el desglose se calcula aquí: es la única forma de que lo que se manda sea
+  exactamente lo que se ve. Un texto compuesto en la vista se desincroniza a la
+  primera regla que cambie, y entonces el cliente llega al mostrador con un
+  importe que ya no sale de ninguna cuenta.
+
+  Va entero en el cuerpo, sin enlaces ni códigos que haya que resolver. El
+  tasador lo lee en el teléfono y sabe qué equipo viene, en qué estado y por
+  cuánto, sin abrir nada; y del otro lado queda en el historial del cliente, que
+  es un comprobante mejor que un número apuntado.
+*/
+
+/** Los mismos días y meses que el resto de la tienda, sin arrastrar aquí el módulo de pedidos. */
+const quoteDate = new Intl.DateTimeFormat('es-AR', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+
+/*
+  Los asteriscos son el negrita de WhatsApp, no decoración: marcan el nombre del
+  equipo y el total, que son las dos líneas que el tasador busca al abrir el
+  chat. El resto va en texto llano porque un mensaje con medio contenido
+  resaltado no resalta nada.
+*/
+const heading = (text: string) => `*${text}*`
+
+const listOr = (labels: string[], fallback: string) =>
+  labels.length > 0 ? labels.join(', ') : fallback
+
+/**
+ * Compone el mensaje con la tasación entera: el equipo, todo lo que se declaró
+ * —también lo que no descontó—, el desglose línea por línea y el total.
+ *
+ * Lo declarado va completo y no sólo lo que movió el importe. El desglose omite
+ * las respuestas de factor 1, que para leer un total es lo correcto: una
+ * pantalla impecable no es una línea de cero pesos. Pero para el mostrador esa
+ * omisión es ambigua —¿no había pantalla que declarar, o estaba perfecta?—, y de
+ * eso depende que la revisión confirme el importe o lo discuta.
+ *
+ * `saved` es opcional: si la tasación ya tiene código va con él y con su
+ * vencimiento, y si no, el mensaje se sostiene igual porque lleva las cuentas.
+ */
+export function quoteMessage(
+  quote: TradeInQuote,
+  answers: TradeInAnswers,
+  saved?: SavedQuote,
+): string {
+  if (quote.status === 'rechazado') {
+    return [
+      `Hola, coticé mi ${heading(quote.model.name)} en la web y me figura que no entra en el plan canje por esto:`,
+      '',
+      ...quote.blockers.map((blocker) => `• ${blocker.label(quote.model.os)}`),
+      '',
+      'Quería consultarlo con un tasador antes de darlo por perdido.',
+    ].join('\n')
+  }
+
+  const [start, ...adjustments] = quote.lines
+  const screen = SCREEN_OPTIONS.find((option) => option.id === answers.screen)
+  const chassis = CHASSIS_OPTIONS.find((option) => option.id === answers.chassis)
+  const battery = BATTERY_OPTIONS.find((option) => option.id === answers.battery)
+
+  const declared = [
+    screen && `• Pantalla: ${screen.label}`,
+    chassis && `• Chasis y tapa: ${chassis.label}`,
+    battery && `• Batería: ${battery.label}`,
+    `• Fallas: ${listOr(
+      FAULT_OPTIONS.filter((fault) => answers.faults.includes(fault.id)).map(
+        (fault) => fault.label,
+      ),
+      'ninguna',
+    )}`,
+    `• Conservo: ${listOr(
+      EXTRA_OPTIONS.filter((extra) => answers.extras.includes(extra.id)).map(
+        (extra) => extra.label,
+      ),
+      'nada de la compra original',
+    )}`,
+  ].filter(Boolean) as string[]
+
+  return [
+    'Hola, coticé mi equipo en el plan canje y quiero coordinar la revisión.',
+    '',
+    heading(start.label),
+    '',
+    heading('Lo que declaré'),
+    ...declared,
+    '',
+    heading('Desglose'),
+    `• ${start.label}: ${pesos.format(start.amount)}`,
+    ...adjustments.map(
+      (line) =>
+        `• ${line.label}${line.detail ? ` (${line.detail})` : ''}: ${signedPesos(line.amount)}`,
+    ),
+    '',
+    heading(`Total del canje: ${pesos.format(quote.total)}`),
+    ...(saved
+      ? [
+          '',
+          `Código ${saved.code}, válida hasta el ${quoteDate.format(quoteExpiry(saved.createdAt))}.`,
+        ]
+      : []),
+  ].join('\n')
+}

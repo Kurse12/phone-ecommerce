@@ -1,12 +1,31 @@
-import { CheckCircle, LockKey, WarningOctagon } from '@phosphor-icons/react'
+import { CheckCircle, LockKey, WarningOctagon, WhatsappLogo } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/Button'
 import { pesos } from '@/lib/catalog'
 import { orderDate } from '@/lib/orders'
-import { QUOTE_VALID_DAYS, quoteExpiry, type SavedQuote, type TradeInQuote } from '@/lib/tradein'
+import {
+  QUOTE_VALID_DAYS,
+  quoteExpiry,
+  signedPesos,
+  type SavedQuote,
+  type TradeInQuote,
+} from '@/lib/tradein'
 
-/** Con signo y con espacio duro: un descuento sin el menos delante se lee como suma. */
-const signed = (amount: number) =>
-  `${amount < 0 ? '−' : '+'} ${pesos.format(Math.abs(amount))}`
+/**
+ * El botón de mandar la tasación al mostrador.
+ *
+ * Es un `<button>` y no un enlace aunque termine abriendo WhatsApp: antes de
+ * salir hay que guardar la tasación para que el mensaje lleve su código, y un
+ * `<a>` con un `href` fijo no puede hacer eso. La etiqueta nombra el canal
+ * porque abrir otra aplicación es lo bastante brusco como para avisarlo.
+ */
+const SendButton = ({ onSend, children }: { onSend: () => void; children: string }) => (
+  <Button onClick={onSend} variant="ghost" block>
+    <span className="inline-flex items-center gap-2">
+      <WhatsappLogo size={18} weight="fill" aria-hidden />
+      {children}
+    </span>
+  </Button>
+)
 
 /**
  * El resultado de la tasación: rechazado por bloqueo, o tasado con el desglose
@@ -24,10 +43,13 @@ export function QuotePanel({
   quote,
   saved,
   onSave,
+  onSend,
 }: {
   quote: TradeInQuote | null
   saved?: SavedQuote
   onSave: () => void
+  /** Abre WhatsApp con la tasación entera escrita. La compone la página. */
+  onSend: () => void
 }) {
   if (!quote) return null
 
@@ -64,9 +86,17 @@ export function QuotePanel({
           ))}
         </ul>
 
-        <div className="mt-2">
+        {/*
+          Un bloqueo no siempre es definitivo —una denuncia mal dada de baja, una
+          financiación ya cancelada sin la constancia— y lo que hace falta para
+          resolverlo es hablar con alguien. El mensaje sale con el equipo y con
+          el motivo que lo frenó, así que la consulta empieza donde la dejó el
+          cotizador y no en un "hola, tengo una duda".
+        */}
+        <div className="mt-2 flex flex-col gap-3">
+          <SendButton onSend={onSend}>Consultarlo por WhatsApp</SendButton>
           <Button to="/contacto" variant="ghost" block>
-            Consultar con un tasador
+            Otras formas de contacto
           </Button>
         </div>
       </div>
@@ -98,7 +128,7 @@ export function QuotePanel({
               {line.detail && <span className="block text-xs text-ink-muted">{line.detail}</span>}
             </dt>
             <dd className={`tnum shrink-0 ${line.amount < 0 ? 'text-ink-muted' : 'text-accent'}`}>
-              {signed(line.amount)}
+              {signedPesos(line.amount)}
             </dd>
           </div>
         ))}
@@ -138,7 +168,19 @@ export function QuotePanel({
         </div>
       )}
 
-      <div className="mt-3">
+      {/*
+        Mandarla es la salida natural del cotizador: la tasación deja de vivir
+        sólo en este navegador y pasa a estar en el teléfono del cliente y en el
+        del mostrador, con el desglose y el total tal como se leen arriba.
+
+        Va debajo de guardar y no en su lugar porque son cosas distintas —una
+        deja el código a mano para el checkout, la otra abre una conversación—,
+        pero si todavía no hay código la página lo crea antes de salir: un
+        mensaje que se puede buscar por código vale bastante más que el mismo
+        mensaje suelto.
+      */}
+      <div className="mt-3 flex flex-col gap-3">
+        <SendButton onSend={onSend}>Mandarla por WhatsApp</SendButton>
         <Button to="/catalogo" variant="ghost" block>
           Ver el catálogo
         </Button>
