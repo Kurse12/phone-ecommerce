@@ -8,7 +8,7 @@
   silencio y devuelve el valor por defecto.
 */
 
-const PREFIX = 'meridiano:'
+const PREFIX = 'tienda:'
 
 export function readStored<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined') return fallback

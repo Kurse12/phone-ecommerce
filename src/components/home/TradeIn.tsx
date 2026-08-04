@@ -37,8 +37,11 @@ export function TradeIn() {
             chica. El importe se descuenta del total antes de pagar, no después en forma de crédito.
           </p>
           <div className="mt-9 flex flex-wrap gap-3">
-            <Button to="/guia" withArrow>
-              Cómo funciona
+            {/* La llamada principal lleva al cotizador y no a la guía: la
+                sección promete un importe, y el único sitio donde ese importe
+                aparece de verdad es el formulario de tasación. */}
+            <Button to="/plan-canje" withArrow>
+              Cotizar mi celular
             </Button>
             <Button to="/catalogo" variant="ghost">
               Ver el catálogo

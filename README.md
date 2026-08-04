@@ -1,4 +1,4 @@
-# Meridiano — distribuidor multimarca de telefonía
+# Tienda — distribuidor multimarca de telefonía
 
 A full storefront for a phone distributor: twelve brands, fifty SKUs,
 faceted catalogue, product pages, cart, checkout and order tracking — built
@@ -19,6 +19,7 @@ npm run dev
 | `/catalogo` | Faceted catalogue. All state lives in the query string. |
 | `/telefono/:slug` | Product page: finishes, storage ladder, specs, related. |
 | `/marcas` | The twelve brands. |
+| `/plan-canje` | Trade-in quoter. Locked devices (iCloud / FRP) are refused, not discounted. |
 | `/carrito`, `/checkout`, `/pedido/:code` | Buy flow. |
 | `/favoritos`, `/cuenta`, `/seguimiento` | Saved items, local profile, order lookup. |
 | `/ayuda/:topic`, `/nosotros`, `/guia`, `/contacto` | Content pages, one template. |

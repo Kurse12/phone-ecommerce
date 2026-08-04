@@ -16,6 +16,7 @@ import HomePage from './pages/HomePage'
 const CatalogPage = lazy(() => import('./pages/CatalogPage'))
 const ProductPage = lazy(() => import('./pages/ProductPage'))
 const BrandsPage = lazy(() => import('./pages/BrandsPage'))
+const TradeInPage = lazy(() => import('./pages/TradeInPage'))
 const CartPage = lazy(() => import('./pages/CartPage'))
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage'))
 const OrderPage = lazy(() => import('./pages/OrderPage'))
@@ -67,6 +68,14 @@ export default function App() {
                   element={
                     <Suspense fallback={<PageFallback />}>
                       <BrandsPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="plan-canje"
+                  element={
+                    <Suspense fallback={<PageFallback />}>
+                      <TradeInPage />
                     </Suspense>
                   }
                 />

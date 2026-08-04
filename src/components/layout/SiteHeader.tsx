@@ -100,19 +100,18 @@ export function SiteHeader() {
       <header className="sticky top-0 z-40 border-b border-hairline bg-canvas/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-5 md:px-8">
           <Link to="/" className="shrink-0 py-2">
-            <span className="block text-[0.95rem] font-semibold tracking-[0.2em] uppercase">Meridiano</span>
+            <span className="block text-[0.95rem] font-semibold tracking-[0.2em] uppercase">Tienda</span>
             {/*
               El descriptivo se cae por debajo de `sm`, y es lo que arreglaba el
               desborde lateral del móvil: veintidós versalitas con 0,22em de
-              interletrado miden más que la propia marca —181px de bloque contra
-              los 110 de "Meridiano"— y con los cuatro iconos de la derecha, que
-              no se pueden encoger sin quedarse sin zona de pulsación, la fila
-              pedía 387px en una pantalla de 360. El resto de la página cabía;
-              era la barra la que estiraba el documento y hacía que todo se
-              pudiese arrastrar de lado.
+              interletrado miden más que el propio rótulo —181px de bloque contra
+              los ochenta y pico de "Tienda"— y con los cuatro iconos de la
+              derecha, que no se pueden encoger sin quedarse sin zona de
+              pulsación, la fila se comía la pantalla de 360. El resto de la
+              página cabía; era la barra la que estiraba el documento y hacía que
+              todo se pudiese arrastrar de lado.
 
-              Se pierde poco: el mismo descriptivo abre el pie de página, y el
-              nombre solo sigue leyéndose como la marca que es.
+              Se pierde poco: el mismo descriptivo abre el pie de página.
             */}
             <span className="hidden text-[0.5625rem] tracking-[0.22em] text-ink-muted uppercase sm:block">
               Distribuidor multimarca
@@ -197,7 +196,7 @@ export function SiteHeader() {
             transition={{ duration: 0.2, ease: easeOut }}
           >
             <div className="flex h-16 items-center justify-between px-5">
-              <span className="text-[0.95rem] font-semibold tracking-[0.2em] uppercase">Meridiano</span>
+              <span className="text-[0.95rem] font-semibold tracking-[0.2em] uppercase">Tienda</span>
               <button
                 type="button"
                 onClick={() => setMenuOpen(false)}
@@ -226,6 +225,7 @@ export function SiteHeader() {
 
               <div className="mt-8 flex flex-col gap-3 text-sm text-ink-soft">
                 <Link to="/cuenta">Mi cuenta</Link>
+                <Link to="/plan-canje">Cotizar plan canje</Link>
                 <Link to="/seguimiento">Seguir un pedido</Link>
                 <Link to="/ayuda/envios">Envíos y entregas</Link>
                 <Link to="/contacto">Contacto</Link>

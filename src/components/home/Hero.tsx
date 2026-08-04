@@ -221,24 +221,38 @@ export function Hero() {
 
       {/* ------------------------------------------------- argumento y ficha */}
       <div className="relative z-10 flex w-full flex-col gap-10 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
-        <div className="pointer-events-none max-w-[38ch] lg:max-w-[34ch]">
-          {/*
-            Una frase, no un párrafo. Lo que la interfaz puede decir sola
-            —cómo se gira el teléfono— lo dice la barra de abajo; aquí queda
-            sólo lo que no puede contar la página funcionando.
-          */}
+        {/*
+          Sin medida máxima: la que había —34ch— acotaba un párrafo que ya no
+          existe, porque lo que la interfaz puede decir sola (cómo se gira el
+          teléfono) lo dice la barra de abajo. Con dos botones dentro, ese ancho
+          heredado los partía en dos líneas y convertía una jerarquía —uno
+          principal y uno secundario— en lo que parecía una lista de opciones.
+        */}
+        <div className="pointer-events-none">
 
           {/*
-            Una sola llamada a la acción, y a propósito. Aquí hubo dos accesos
-            redondos al lado —el mapa de marcas y el salto a la gama— y una
-            línea de microcopia debajo: tres destinos compitiendo en el mismo
-            palmo con el único que importa, y los dos redondos eran además el
-            tercer y cuarto sitio desde el que se llegaba a la gama, que ya está
-            en la barra de abajo y en el menú.
+            Dos llamadas a la acción y ni una más, con jerarquía explícita: el
+            catálogo en sólido y el cotizador en fantasma.
+
+            Aquí hubo una época de cuatro destinos —el mapa de marcas y el salto
+            a la gama en sendos botones redondos, más una línea de microcopia—
+            y se quitaron porque competían con el único que importaba, además de
+            ser el tercer y cuarto sitio desde el que se llegaba a la gama, que
+            ya está en la barra de abajo y en el menú.
+
+            El canje no cae en ese saco: es la otra mitad de la operación —qué
+            comprás y con qué lo pagás— y no se llega a él por ningún otro lado
+            de la primera pantalla. Va en fantasma justamente para que la
+            jerarquía se lea de un vistazo: quien viene a comprar tiene el
+            camino en sólido, y quien viene a averiguar cuánto le dan por el
+            suyo lo encuentra sin tener que bajar tres secciones.
           */}
           <motion.div className="pointer-events-auto mt-8 flex flex-wrap items-center gap-3" {...enter(0.2)}>
             <Button to="/catalogo" withArrow>
               Ver el catálogo
+            </Button>
+            <Button to="/plan-canje" variant="ghost">
+              Cotizar mi celular
             </Button>
           </motion.div>
         </div>

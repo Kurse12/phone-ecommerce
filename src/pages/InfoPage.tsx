@@ -59,7 +59,7 @@ const TOPICS: Record<string, Topic> = {
     blocks: [
       {
         heading: 'Cómo se devuelve',
-        body: 'Escribís a devoluciones@meridiano.example con el código del pedido y te mandamos una etiqueta paga. No adelantás el flete.',
+        body: 'Escribís a devoluciones@tienda.example con el código del pedido y te mandamos una etiqueta paga. No adelantás el flete.',
       },
       {
         heading: 'En qué estado',
@@ -114,7 +114,7 @@ const TOPICS: Record<string, Topic> = {
     eyebrow: 'La casa',
     title: 'Quiénes somos',
     intro:
-      'Meridiano es un distribuidor multimarca de telefonía con depósito propio en CABA. Doce fabricantes, cuarenta y ocho referencias y ninguna marca a la que defender.',
+      'Somos un distribuidor multimarca de telefonía con depósito propio en CABA. Doce fabricantes, cuarenta y ocho referencias y ninguna marca a la que defender.',
     blocks: [
       {
         heading: 'Por qué multimarca',
@@ -174,7 +174,7 @@ const TOPICS: Record<string, Topic> = {
       },
       {
         heading: 'Mail',
-        body: 'hola@meridiano.example para consultas de compra y devoluciones@meridiano.example para devoluciones y garantías. Respondemos en menos de 24 horas hábiles.',
+        body: 'hola@tienda.example para consultas de compra y devoluciones@tienda.example para devoluciones y garantías. Respondemos en menos de 24 horas hábiles.',
       },
       {
         heading: 'Local',
@@ -182,7 +182,7 @@ const TOPICS: Record<string, Topic> = {
       },
       {
         heading: 'Empresas y cantidades grandes',
-        body: 'Para pedidos de más de diez unidades escribí a empresas@meridiano.example con el modelo y la cantidad y te pasamos precio en el día.',
+        body: 'Para pedidos de más de diez unidades escribí a empresas@tienda.example con el modelo y la cantidad y te pasamos precio en el día.',
       },
     ],
   },

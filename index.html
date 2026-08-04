@@ -7,11 +7,31 @@
     <meta name="theme-color" content="#08080a" />
     <meta
       name="description"
-      content="iPhone 17 Pro en Meridiano. Giralo en tres dimensiones, elegí entre tres acabados y llevátelo en 24 horas con tres años de garantía."
+      content="Doce marcas y cincuenta modelos nuevos y sellados. Envío en 24 horas, tres años de garantía y 30 días para devolver. Girá el iPhone 17 Pro en tres dimensiones antes de comprarlo."
     />
     <!-- The model is the hero visual, so it is fetched in parallel with the JS bundle. -->
     <link rel="preload" href="/models/iphone_17_pro.glb" as="fetch" crossorigin="anonymous" />
-    <title>iPhone 17 Pro · Meridiano</title>
+    <title>Tienda de celulares · iPhone, Samsung, Pixel y más</title>
+
+    <!--
+      Sin estas etiquetas, el desplegable de un enlace compartido cae al <title>
+      y a nada más: mostraba el nombre de un solo producto como si la tienda
+      entera fuese esa ficha. Se repiten el título y la descripción en lugar de
+      referenciarlos porque ningún lector de previsualización deduce uno del otro.
+    -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_AR" />
+    <meta property="og:title" content="Tienda de celulares · iPhone, Samsung, Pixel y más" />
+    <meta
+      property="og:description"
+      content="Doce marcas y cincuenta modelos nuevos y sellados. Envío en 24 horas, tres años de garantía y 30 días para devolver."
+    />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Tienda de celulares · iPhone, Samsung, Pixel y más" />
+    <meta
+      name="twitter:description"
+      content="Doce marcas y cincuenta modelos nuevos y sellados. Envío en 24 horas, tres años de garantía y 30 días para devolver."
+    />
   </head>
   <body>
     <div id="root"></div>

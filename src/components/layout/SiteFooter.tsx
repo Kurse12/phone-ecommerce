@@ -18,6 +18,7 @@ const COLUMNS = [
       { to: '/catalogo?so=android', label: 'Android' },
       { to: '/catalogo?formato=plegable-libro,plegable-concha', label: 'Plegables' },
       { to: '/catalogo?oferta=1', label: 'Ofertas' },
+      { to: '/plan-canje', label: 'Cotizar plan canje' },
     ],
   },
   {
@@ -62,7 +63,7 @@ export function SiteFooter() {
 
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-12 px-5 py-14 md:px-8 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <p className="text-[0.95rem] font-semibold tracking-[0.2em] uppercase">Meridiano</p>
+          <p className="text-[0.95rem] font-semibold tracking-[0.2em] uppercase">Tienda</p>
           <p className="body-lg mt-4 text-ink-soft">
             Distribuidor multimarca de telefonía. Doce fabricantes, cuarenta y ocho referencias en stock
             y depósito propio en CABA.
@@ -129,7 +130,7 @@ export function SiteFooter() {
 
       <div className="border-t border-hairline">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-5 py-6 text-xs text-ink-muted md:flex-row md:items-center md:justify-between md:px-8">
-          <p>© {new Date().getFullYear()} Meridiano Distribución. Todos los derechos reservados.</p>
+          <p>© {new Date().getFullYear()}. Todos los derechos reservados.</p>
           {/* Dicho donde se ve, no en un aviso legal que nadie abre. */}
           <p>Tienda de demostración · Los pagos no son reales.</p>
         </div>
